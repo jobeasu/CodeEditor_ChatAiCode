@@ -1,0 +1,3916 @@
+# 프로젝트 파일별 상세 명세서
+
+## Domain Layer (도메인 계층)
+
+### src/domain/__init__.py
+**목적/요약**: 도메인 패키지 초기화 및 주요 클래스 익스포트
+**필수 기능**:
+- 도메인 계층의 핵심 클래스들을 외부로 노출
+- 패키지 레벨 임포트 정의
+
+**사용 모델/의존성**:
+- 내부: 모든 도메인 엔티티, 값 객체, 서비스
+
+**필요 맥락/의존 파일**:
+- domain/entities/*.py
+- domain/value_objects/*.py
+- domain/services/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - 전체 도메인 모델 구조
+
+---
+
+### src/domain/entities/__init__.py
+**목적/요약**: 엔티티 패키지 초기화 및 엔티티 클래스 익스포트
+**필수 기능**:
+- Entity 기본 클래스 및 모든 도메인 엔티티 익스포트
+
+**사용 모델/의존성**:
+- 내부: base.Entity, panel.Panel, workspace.Workspace, plugin.Plugin
+
+**필요 맥락/의존 파일**:
+- entities/base.py
+- entities/panel.py
+- entities/workspace.py
+- entities/plugin.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 1 도메인 엔티티
+
+---
+
+### src/domain/entities/base.py
+**목적/요약**: 모든 엔티티의 기본 클래스 정의. 공통 속성과 도메인 이벤트 관리
+**필수 기능**:
+- 엔티티 ID, 버전 관리
+- 도메인 이벤트 추가/제거
+- 생성/수정 시간 추적
+- 동등성 비교 및 해시 구현
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- datetime.datetime
+- typing.List, Any
+- 내부: domain.value_objects.base.EntityId
+- 내부: domain.events.base.DomainEvent
+
+**필요 맥락/의존 파일**:
+- value_objects/identifiers.py
+- events/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 1.1 Entity
+- System_Architecture_Design.md - Section 2.3.1 Entity 모델
+
+---
+
+### src/domain/entities/panel.py
+**목적/요약**: 패널 엔티티 구현. UI 패널의 상태, 위치, 크기, 타입을 관리
+**필수 기능**:
+- 패널 생성 팩토리 메서드
+- 제목, 위치, 크기 변경
+- 최소화/최대화/복원 상태 관리
+- 컨텐츠 설정 및 조회
+- 도메인 이벤트 발생
+
+**사용 모델/의존성**:
+- enum.Enum - PanelState, PanelType
+- typing.Optional, Dict, Any
+- 내부: domain.entities.base.Entity
+- 내부: domain.value_objects.identifiers.PanelId
+- 내부: domain.value_objects.geometry.Position, Size
+- 내부: domain.events.panel_events.*
+
+**필요 맥락/의존 파일**:
+- entities/base.py
+- value_objects/identifiers.py
+- value_objects/geometry.py
+- events/panel_events.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 1.2 Panel 엔티티
+- System_Architecture_Design.md - Section 2.3.1 Panel Entity
+
+---
+
+### src/domain/entities/workspace.py
+**목적/요약**: 워크스페이스 엔티티. 여러 패널을 포함하는 작업 공간 관리
+**필수 기능**:
+- 패널 추가/제거/조회
+- 레이아웃 전략 적용
+- 워크스페이스 상태 저장/로드
+- 활성 패널 설정
+
+**사용 모델/의존성**:
+- typing.List, Optional
+- 내부: domain.entities.base.Entity
+- 내부: domain.entities.panel.Panel
+- 내부: domain.value_objects.identifiers.WorkspaceId, PanelId
+- 내부: domain.events.workspace_events.*
+
+**필요 맥락/의존 파일**:
+- entities/base.py
+- entities/panel.py
+- value_objects/identifiers.py
+- events/workspace_events.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 1.3 Workspace 엔티티
+- System_Architecture_Design.md - Section 2.3.1 Workspace Entity
+
+---
+
+### src/domain/entities/plugin.py
+**목적/요약**: 플러그인 엔티티. 플러그인의 생명주기, 의존성, 권한, 상태를 관리
+**필수 기능**:
+- 플러그인 상태 관리 (UNLOADED, LOADING, LOADED, ACTIVE, ERROR)
+- 의존성 확인 및 해결
+- 호환성 검증
+- 권한 관리
+- 플러그인 로드/언로드/활성화/비활성화
+
+**사용 모델/의존성**:
+- enum.Enum - PluginState
+- typing.Set, List
+- 내부: domain.entities.base.Entity
+- 내부: domain.value_objects.identifiers.PluginId
+- 내부: domain.value_objects.plugin_version.PluginVersion
+- 내부: domain.value_objects.permissions.Permission
+
+**필요 맥락/의존 파일**:
+- entities/base.py
+- value_objects/plugin_version.py
+- value_objects/permissions.py
+- events/plugin_events.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 1.4 Plugin 엔티티
+- System_Architecture_Design.md - Section 4.2 Plugin 클래스 구조
+
+---
+
+### src/domain/value_objects/__init__.py
+**목적/요약**: 값 객체 패키지 초기화 및 값 객체 클래스 익스포트
+**필수 기능**:
+- 모든 값 객체 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 값 객체 클래스
+
+**필요 맥락/의존 파일**:
+- value_objects/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 2 값 객체
+
+---
+
+### src/domain/value_objects/base.py
+**목적/요약**: 모든 값 객체의 기본 클래스. 불변성과 유효성 검증 보장
+**필수 기능**:
+- 불변성 보장 (frozen dataclass)
+- 생성 시 자동 유효성 검증
+- 추상 validate 메서드 정의
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- dataclasses.dataclass
+
+**필요 맥락/의존 파일**:
+- 없음 (기본 클래스)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 2.1 ValueObject
+
+---
+
+### src/domain/value_objects/identifiers.py
+**목적/요약**: 엔티티 식별자 값 객체. UUID 기반 고유 식별자 관리
+**필수 기능**:
+- EntityId 기본 클래스
+- PanelId, WorkspaceId, PluginId 구현
+- UUID 생성 및 검증
+- 문자열 변환
+
+**사용 모델/의존성**:
+- uuid.UUID, uuid4
+- dataclasses.dataclass
+- 내부: domain.value_objects.base.ValueObject
+
+**필요 맥락/의존 파일**:
+- value_objects/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 2.2 식별자 값 객체
+
+---
+
+### src/domain/value_objects/geometry.py
+**목적/요약**: 위치와 크기 관련 값 객체. 패널의 기하학적 속성 관리
+**필수 기능**:
+- Position: 3D 좌표, 이동, 거리 계산
+- Size: 너비/높이, 유효성 검증, 스케일링
+- Rectangle: 영역 관리, 교차/포함 확인
+
+**사용 모델/의존성**:
+- math.sqrt
+- typing.Dict
+- dataclasses.dataclass
+- 내부: domain.value_objects.base.ValueObject
+
+**필요 맥락/의존 파일**:
+- value_objects/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 2.3 위치 및 크기 값 객체
+- System_Architecture_Design.md - Section 2.3.2 Value Object
+
+---
+
+### src/domain/value_objects/plugin_version.py
+**목적/요약**: 플러그인 버전 관리 값 객체. 시맨틱 버저닝 지원
+**필수 기능**:
+- 메이저.마이너.패치 버전 관리
+- 프리릴리즈 버전 지원
+- 버전 호환성 확인
+- 문자열 파싱 및 변환
+
+**사용 모델/의존성**:
+- re.match
+- typing.Optional
+- dataclasses.dataclass
+- 내부: domain.value_objects.base.ValueObject
+
+**필요 맥락/의존 파일**:
+- value_objects/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 2.4 플러그인 관련 값 객체
+
+---
+
+### src/domain/value_objects/permissions.py
+**목적/요약**: 권한 정보 값 객체. 플러그인 및 사용자 권한 관리
+**필수 기능**:
+- 권한 이름, 범위, 액션 정의
+- 특정 액션 허용 여부 확인
+- 권한 유효성 검증
+
+**사용 모델/의존성**:
+- typing.Set
+- dataclasses.dataclass
+- 내부: domain.value_objects.base.ValueObject
+
+**필요 맥락/의존 파일**:
+- value_objects/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 2.4 Permission
+
+---
+
+### src/domain/services/__init__.py
+**목적/요약**: 도메인 서비스 패키지 초기화
+**필수 기능**:
+- 도메인 서비스 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 도메인 서비스 클래스
+
+**필요 맥락/의존 파일**:
+- services/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 3 도메인 서비스
+
+---
+
+### src/domain/services/panel_layout_service.py
+**목적/요약**: 패널 레이아웃 계산 및 검증 로직. 엔티티 간 레이아웃 비즈니스 규칙
+**필수 기능**:
+- 레이아웃 유효성 검증 (중첩, 경계)
+- 최적 레이아웃 계산
+- 패널 중첩 해결
+- 레이아웃 전략 적용
+
+**사용 모델/의존성**:
+- typing.List, Dict
+- enum.Enum - LayoutStrategy
+- 내부: domain.entities.panel.Panel
+- 내부: domain.value_objects.geometry.Position, Size, Rectangle
+
+**필요 맥락/의존 파일**:
+- entities/panel.py
+- value_objects/geometry.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 3.2 PanelLayoutService
+- System_Architecture_Design.md - Section 2.3.3 Domain Service
+
+---
+
+### src/domain/services/plugin_compatibility_service.py
+**목적/요약**: 플러그인 호환성 및 의존성 확인. 플러그인 간 충돌 감지
+**필수 기능**:
+- API 버전 호환성 확인
+- 의존성 해결 알고리즘
+- 플러그인 간 충돌 감지
+- 순환 의존성 검사
+
+**사용 모델/의존성**:
+- typing.List
+- 내부: domain.entities.plugin.Plugin
+- 내부: domain.value_objects.plugin_version.PluginVersion
+
+**필요 맥락/의존 파일**:
+- entities/plugin.py
+- value_objects/plugin_version.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 3.3 PluginCompatibilityService
+
+---
+
+### src/domain/services/workspace_organization_service.py
+**목적/요약**: 워크스페이스 정리 및 최적화. 패널 배치 전략 구현
+**필수 기능**:
+- 그리드, 캐스케이드, 타일 정리 전략
+- 워크스페이스 최적화
+- 패널 균형 조정
+
+**사용 모델/의존성**:
+- math.ceil, sqrt
+- enum.Enum - OrganizationStrategy
+- 내부: domain.entities.workspace.Workspace
+- 내부: domain.entities.panel.Panel
+
+**필요 맥락/의존 파일**:
+- entities/workspace.py
+- entities/panel.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 3.4 WorkspaceOrganizationService
+
+---
+
+### src/domain/events/__init__.py
+**목적/요약**: 도메인 이벤트 패키지 초기화
+**필수 기능**:
+- 도메인 이벤트 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 이벤트 클래스
+
+**필요 맥락/의존 파일**:
+- events/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 8 이벤트 모델
+
+---
+
+### src/domain/events/base.py
+**목적/요약**: 도메인 이벤트 기본 클래스. 모든 도메인 이벤트의 공통 속성
+**필수 기능**:
+- 이벤트 기본 인터페이스
+- 집계 ID, 발생 시간, 버전 관리
+- 이벤트 타입 속성
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- datetime.datetime
+- dataclasses.dataclass, field
+
+**필요 맥락/의존 파일**:
+- 없음 (기본 클래스)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 8.1 기본 이벤트 인터페이스
+- System_Architecture_Design.md - Section 1.3.2 이벤트 기반 플로우
+
+---
+
+### src/domain/events/panel_events.py
+**목적/요약**: 패널 관련 도메인 이벤트. 패널 생성, 이동, 크기변경 등
+**필수 기능**:
+- PanelCreatedEvent
+- PanelTitleChangedEvent
+- PanelMovedEvent
+- PanelResizedEvent
+- PanelMinimizedEvent, PanelMaximizedEvent, PanelRestoredEvent
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- typing.Dict
+- 내부: domain.events.base.DomainEvent
+
+**필요 맥락/의존 파일**:
+- events/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 8.2 구체적 도메인 이벤트
+
+---
+
+### src/domain/events/plugin_events.py
+**목적/요약**: 플러그인 관련 도메인 이벤트. 로드, 활성화 등
+**필수 기능**:
+- PluginLoadingEvent
+- PluginLoadedEvent
+- PluginActivatedEvent
+- PluginDeactivatedEvent
+- PluginUnloadedEvent
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- 내부: domain.events.base.DomainEvent
+
+**필요 맥락/의존 파일**:
+- events/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 8.2 구체적 도메인 이벤트
+
+---
+
+### src/domain/events/workspace_events.py
+**목적/요약**: 워크스페이스 관련 도메인 이벤트
+**필수 기능**:
+- WorkspaceCreatedEvent
+- WorkspaceSavedEvent
+- WorkspaceLoadedEvent
+- PanelAddedToWorkspaceEvent
+- PanelRemovedFromWorkspaceEvent
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- 내부: domain.events.base.DomainEvent
+
+**필요 맥락/의존 파일**:
+- events/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 8.2 구체적 도메인 이벤트
+
+---
+
+### src/domain/exceptions/__init__.py
+**목적/요약**: 도메인 예외 패키지 초기화
+**필수 기능**:
+- 도메인 예외 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: domain_exceptions 모듈의 모든 예외
+
+**필요 맥락/의존 파일**:
+- exceptions/domain_exceptions.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 10 예외 모델
+
+---
+
+### src/domain/exceptions/domain_exceptions.py
+**목적/요약**: 도메인 계층 예외 정의. 비즈니스 규칙 위반 표현
+**필수 기능**:
+- DomainException 기본 클래스
+- EntityNotFoundError
+- InvalidLayoutError
+- PluginLoadError
+- InvalidStateTransitionError
+
+**사용 모델/의존성**:
+- typing.Optional
+
+**필요 맥락/의존 파일**:
+- 없음 (독립적)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 10.1, 10.2 예외 모델
+
+---
+
+### src/domain/specifications/__init__.py
+**목적/요약**: 도메인 명세 패키지 초기화
+**필수 기능**:
+- 명세 패턴 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 명세 관련 클래스
+
+**필요 맥락/의존 파일**:
+- specifications/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.4 Specification 인터페이스
+
+---
+
+### src/domain/specifications/base.py
+**목적/요약**: 명세 패턴 기본 인터페이스. 검색 조건 정의
+**필수 기능**:
+- ISpecification 인터페이스
+- 논리 연산 (and, or, not)
+- 표현식 변환
+- 복합 명세 지원
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- typing.TypeVar, Generic
+
+**필요 맥락/의존 파일**:
+- 없음 (기본 인터페이스)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.4 Specification 인터페이스
+- System_Architecture_Design.md - Section 4.3 Data Access 클래스 구조
+
+---
+
+### src/domain/specifications/panel_specifications.py
+**목적/요약**: 패널 검색 조건 명세. 패널 조회 필터링
+**필수 기능**:
+- PanelTypeSpecification
+- PanelStateSpecification
+- PanelWorkspaceSpecification
+- 복합 검색 조건 지원
+
+**사용 모델/의존성**:
+- 내부: domain.specifications.base.ISpecification
+- 내부: domain.entities.panel.Panel, PanelType, PanelState
+
+**필요 맥락/의존 파일**:
+- specifications/base.py
+- entities/panel.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.3 PanelTypeSpecification
+
+---
+
+## Application Layer (애플리케이션 계층)
+
+### src/application/__init__.py
+**목적/요약**: 애플리케이션 계층 패키지 초기화
+**필수 기능**:
+- Use Case 및 서비스 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 애플리케이션 계층 모든 클래스
+
+**필요 맥락/의존 파일**:
+- application/**/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4 애플리케이션 인터페이스
+
+---
+
+### src/application/interfaces/__init__.py
+**목적/요약**: 애플리케이션 인터페이스 패키지 초기화
+**필수 기능**:
+- 애플리케이션 계층 인터페이스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 애플리케이션 인터페이스
+
+**필요 맥락/의존 파일**:
+- interfaces/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4 애플리케이션 인터페이스
+
+---
+
+### src/application/interfaces/use_case.py
+**목적/요약**: Use Case 기본 인터페이스. 비즈니스 유스케이스 추상화
+**필수 기능**:
+- IUseCase 제네릭 인터페이스
+- Request/Response 타입 파라미터
+- 비동기 execute 메서드
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- typing.TypeVar, Generic
+- asyncio
+
+**필요 맥락/의존 파일**:
+- 없음 (기본 인터페이스)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.1 Use Case 인터페이스
+- System_Architecture_Design.md - Section 2.2 Application Layer
+
+---
+
+### src/application/interfaces/command_bus.py
+**목적/요약**: 명령 버스 인터페이스. CQRS 패턴의 명령 처리
+**필수 기능**:
+- ICommand, ICommandHandler 인터페이스
+- ICommandBus 인터페이스
+- 핸들러 등록 및 디스패치
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- typing.Type, Generic, TypeVar
+- asyncio
+
+**필요 맥락/의존 파일**:
+- 없음 (기본 인터페이스)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.2 Command/Query Bus 인터페이스
+- System_Architecture_Design.md - Section 1.3.3 CQRS 패턴 구현
+
+---
+
+### src/application/interfaces/query_bus.py
+**목적/요약**: 쿼리 버스 인터페이스. CQRS 패턴의 쿼리 처리
+**필수 기능**:
+- IQuery, IQueryHandler 인터페이스
+- IQueryBus 인터페이스
+- 쿼리 캐싱 지원
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- typing.Type, Generic, TypeVar, Any
+- asyncio
+
+**필요 맥락/의존 파일**:
+- 없음 (기본 인터페이스)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.2 Command/Query Bus 인터페이스
+- System_Architecture_Design.md - Section 2.2.3 Command/Query 패턴
+
+---
+
+### src/application/interfaces/services.py
+**목적/요약**: 애플리케이션 서비스 인터페이스. 크로스커팅 관심사 처리
+**필수 기능**:
+- IApplicationService 기본 인터페이스
+- 초기화 및 종료 메서드
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- asyncio
+
+**필요 맥락/의존 파일**:
+- 없음 (기본 인터페이스)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.3 애플리케이션 서비스 인터페이스
+
+---
+
+### src/application/use_cases/__init__.py
+**목적/요약**: Use Case 패키지 초기화
+**필수 기능**:
+- 모든 Use Case 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 Use Case 구현
+
+**필요 맥락/의존 파일**:
+- use_cases/**/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2 Application Layer
+
+---
+
+### src/application/use_cases/panel/__init__.py
+**목적/요약**: 패널 관련 Use Case 패키지 초기화
+**필수 기능**:
+- 패널 Use Case 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 패널 관련 Use Case
+
+**필요 맥락/의존 파일**:
+- use_cases/panel/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2 Application Layer
+
+---
+
+### src/application/use_cases/panel/create_panel.py
+**목적/요약**: 패널 생성 Use Case. 패널 생성 비즈니스 로직 조정
+**필수 기능**:
+- 입력 검증
+- 패널 엔티티 생성
+- 레이아웃 유효성 확인
+- 리포지토리 저장
+- 이벤트 발행
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.use_case.IUseCase
+- 내부: domain.entities.panel.Panel
+- 내부: domain.services.panel_layout_service.PanelLayoutService
+- 내부: infrastructure.persistence.repositories.panel_repository.IPanelRepository
+
+**필요 맥락/의존 파일**:
+- interfaces/use_case.py
+- domain/entities/panel.py
+- domain/services/panel_layout_service.py
+- dto/requests/panel_requests.py
+- dto/responses/panel_responses.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.1 Controller 설계
+
+---
+
+### src/application/use_cases/panel/update_panel.py
+**목적/요약**: 패널 수정 Use Case. 패널 속성 업데이트 로직
+**필수 기능**:
+- 패널 존재 확인
+- 권한 검증
+- 속성 업데이트 (제목, 위치, 크기)
+- 변경사항 저장
+- 업데이트 이벤트 발행
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.use_case.IUseCase
+- 내부: domain.entities.panel.Panel
+- 내부: infrastructure.persistence.repositories.panel_repository.IPanelRepository
+
+**필요 맥락/의존 파일**:
+- interfaces/use_case.py
+- domain/entities/panel.py
+- dto/requests/panel_requests.py
+- dto/responses/panel_responses.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.3 UpdatePanelTitleHandler
+
+---
+
+### src/application/use_cases/panel/delete_panel.py
+**목적/요약**: 패널 삭제 Use Case. 패널 제거 비즈니스 로직
+**필수 기능**:
+- 패널 존재 확인
+- 삭제 권한 검증
+- 워크스페이스에서 제거
+- 리포지토리에서 삭제
+- 삭제 이벤트 발행
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.use_case.IUseCase
+- 내부: infrastructure.persistence.repositories.panel_repository.IPanelRepository
+
+**필요 맥락/의존 파일**:
+- interfaces/use_case.py
+- dto/requests/panel_requests.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2 Application Layer
+
+---
+
+### src/application/use_cases/plugin/__init__.py
+**목적/요약**: 플러그인 관련 Use Case 패키지 초기화
+**필수 기능**:
+- 플러그인 Use Case 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 플러그인 관련 Use Case
+
+**필요 맥락/의존 파일**:
+- use_cases/plugin/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2 Application Layer
+
+---
+
+### src/application/use_cases/plugin/load_plugin.py
+**목적/요약**: 플러그인 로드 Use Case. 플러그인 로딩 프로세스 관리
+**필수 기능**:
+- 플러그인 메타데이터 조회
+- 의존성 확인 및 해결
+- 호환성 검증
+- 플러그인 인스턴스 생성
+- 샌드박스 환경 설정
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.use_case.IUseCase
+- 내부: domain.entities.plugin.Plugin
+- 내부: domain.services.plugin_compatibility_service.PluginCompatibilityService
+- 내부: plugins.core.plugin_loader.PluginLoader
+
+**필요 맥락/의존 파일**:
+- interfaces/use_case.py
+- domain/entities/plugin.py
+- domain/services/plugin_compatibility_service.py
+- dto/requests/plugin_requests.py
+- dto/responses/plugin_responses.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 3.1 플러그인 로딩 시퀀스
+
+---
+
+### src/application/use_cases/plugin/activate_plugin.py
+**목적/요약**: 플러그인 활성화 Use Case. 로드된 플러그인 활성화
+**필수 기능**:
+- 플러그인 상태 확인
+- 권한 검증
+- 플러그인 초기화
+- 서비스 등록
+- 활성화 이벤트 발행
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.use_case.IUseCase
+- 내부: domain.entities.plugin.Plugin
+- 내부: plugins.core.plugin_manager.PluginManager
+
+**필요 맥락/의존 파일**:
+- interfaces/use_case.py
+- domain/entities/plugin.py
+- dto/requests/plugin_requests.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 3.1 플러그인 로딩 시퀀스
+
+---
+
+### src/application/use_cases/plugin/unload_plugin.py
+**목적/요약**: 플러그인 언로드 Use Case. 플러그인 제거 프로세스
+**필수 기능**:
+- 플러그인 비활성화
+- 리소스 정리
+- 서비스 등록 해제
+- 샌드박스 정리
+- 언로드 이벤트 발행
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.use_case.IUseCase
+- 내부: domain.entities.plugin.Plugin
+- 내부: plugins.core.plugin_manager.PluginManager
+
+**필요 맥락/의존 파일**:
+- interfaces/use_case.py
+- domain/entities/plugin.py
+- dto/requests/plugin_requests.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 Plugin 클래스 구조
+
+---
+
+### src/application/use_cases/workspace/__init__.py
+**목적/요약**: 워크스페이스 관련 Use Case 패키지 초기화
+**필수 기능**:
+- 워크스페이스 Use Case 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 워크스페이스 관련 Use Case
+
+**필요 맥락/의존 파일**:
+- use_cases/workspace/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2 Application Layer
+
+---
+
+### src/application/use_cases/workspace/create_workspace.py
+**목적/요약**: 워크스페이스 생성 Use Case. 새 작업 공간 생성
+**필수 기능**:
+- 워크스페이스 이름 검증
+- 기본 레이아웃 설정
+- 초기 설정 적용
+- 리포지토리 저장
+- 생성 이벤트 발행
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.use_case.IUseCase
+- 내부: domain.entities.workspace.Workspace
+- 내부: infrastructure.persistence.repositories.workspace_repository.IWorkspaceRepository
+
+**필요 맥락/의존 파일**:
+- interfaces/use_case.py
+- domain/entities/workspace.py
+- dto/requests/workspace_requests.py
+- dto/responses/workspace_responses.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2 Application Layer
+
+---
+
+### src/application/use_cases/workspace/save_workspace.py
+**목적/요약**: 워크스페이스 저장 Use Case. 현재 상태 영속화
+**필수 기능**:
+- 워크스페이스 상태 수집
+- 패널 위치 저장
+- 설정 저장
+- 트랜잭션 관리
+- 저장 완료 이벤트
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.use_case.IUseCase
+- 내부: domain.entities.workspace.Workspace
+- 내부: infrastructure.persistence.database.unit_of_work.IUnitOfWork
+
+**필요 맥락/의존 파일**:
+- interfaces/use_case.py
+- domain/entities/workspace.py
+- dto/requests/workspace_requests.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 3.2 명령 실행 시퀀스
+
+---
+
+### src/application/commands/__init__.py
+**목적/요약**: 명령 객체 패키지 초기화
+**필수 기능**:
+- 모든 명령 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 명령 클래스
+
+**필요 맥락/의존 파일**:
+- commands/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.1 명령 모델
+
+---
+
+### src/application/commands/panel_commands.py
+**목적/요약**: 패널 관련 명령 객체 정의
+**필수 기능**:
+- CreatePanelCommand
+- UpdatePanelCommand
+- MovePanelCommand
+- ResizePanelCommand
+- DeletePanelCommand
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- 내부: application.interfaces.command_bus.ICommand
+- 내부: domain.value_objects.*
+
+**필요 맥락/의존 파일**:
+- interfaces/command_bus.py
+- domain/value_objects/geometry.py
+- domain/value_objects/identifiers.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.1 명령 모델
+
+---
+
+### src/application/commands/plugin_commands.py
+**목적/요약**: 플러그인 관련 명령 객체 정의
+**필수 기능**:
+- LoadPluginCommand
+- UnloadPluginCommand
+- ActivatePluginCommand
+- DeactivatePluginCommand
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- 내부: application.interfaces.command_bus.ICommand
+
+**필요 맥락/의존 파일**:
+- interfaces/command_bus.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.1 명령 모델
+
+---
+
+### src/application/commands/workspace_commands.py
+**목적/요약**: 워크스페이스 관련 명령 객체 정의
+**필수 기능**:
+- CreateWorkspaceCommand
+- SaveWorkspaceCommand
+- LoadWorkspaceCommand
+- DeleteWorkspaceCommand
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- typing.Optional
+- 내부: application.interfaces.command_bus.ICommand
+
+**필요 맥락/의존 파일**:
+- interfaces/command_bus.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.1 명령 모델
+
+---
+
+### src/application/queries/__init__.py
+**목적/요약**: 쿼리 객체 패키지 초기화
+**필수 기능**:
+- 모든 쿼리 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 쿼리 클래스
+
+**필요 맥락/의존 파일**:
+- queries/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.2 쿼리 모델
+
+---
+
+### src/application/queries/panel_queries.py
+**목적/요약**: 패널 관련 쿼리 객체 정의
+**필수 기능**:
+- GetPanelByIdQuery
+- GetPanelsByWorkspaceQuery
+- SearchPanelsQuery
+- GetPanelsByTypeQuery
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- typing.Optional
+- 내부: application.interfaces.query_bus.IQuery
+
+**필요 맥락/의존 파일**:
+- interfaces/query_bus.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.2 쿼리 모델
+
+---
+
+### src/application/queries/plugin_queries.py
+**목적/요약**: 플러그인 관련 쿼리 객체 정의
+**필수 기능**:
+- GetActivePluginsQuery
+- GetPluginByIdQuery
+- SearchPluginsQuery
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- 내부: application.interfaces.query_bus.IQuery
+
+**필요 맥락/의존 파일**:
+- interfaces/query_bus.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.2 쿼리 모델
+
+---
+
+### src/application/queries/workspace_queries.py
+**목적/요약**: 워크스페이스 관련 쿼리 객체 정의
+**필수 기능**:
+- GetWorkspaceByIdQuery
+- GetWorkspacesByUserQuery
+- GetDefaultWorkspaceQuery
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- 내부: application.interfaces.query_bus.IQuery
+
+**필요 맥락/의존 파일**:
+- interfaces/query_bus.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.2 쿼리 모델
+
+---
+
+### src/application/handlers/__init__.py
+**목적/요약**: 명령/쿼리 핸들러 패키지 초기화
+**필수 기능**:
+- 핸들러 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 핸들러 클래스
+
+**필요 맥락/의존 파일**:
+- handlers/**/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.3 Command/Query 패턴
+
+---
+
+### src/application/handlers/command_handlers/__init__.py
+**목적/요약**: 명령 핸들러 패키지 초기화
+**필수 기능**:
+- 명령 핸들러 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 명령 핸들러 구현
+
+**필요 맥락/의존 파일**:
+- command_handlers/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.3 Command/Query 패턴
+
+---
+
+### src/application/handlers/command_handlers/panel_handlers.py
+**목적/요약**: 패널 명령 핸들러 구현. 패널 명령 처리 로직
+**필수 기능**:
+- CreatePanelHandler
+- UpdatePanelHandler
+- MovePanelHandler
+- DeletePanelHandler
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.command_bus.ICommandHandler
+- 내부: application.commands.panel_commands.*
+- 내부: domain.entities.panel.Panel
+- 내부: infrastructure.persistence.repositories.panel_repository.IPanelRepository
+
+**필요 맥락/의존 파일**:
+- interfaces/command_bus.py
+- commands/panel_commands.py
+- domain/entities/panel.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 3.2 명령 실행 시퀀스
+
+---
+
+### src/application/handlers/command_handlers/plugin_handlers.py
+**목적/요약**: 플러그인 명령 핸들러 구현
+**필수 기능**:
+- LoadPluginHandler
+- UnloadPluginHandler
+- ActivatePluginHandler
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.command_bus.ICommandHandler
+- 내부: application.commands.plugin_commands.*
+- 내부: plugins.core.plugin_manager.PluginManager
+
+**필요 맥락/의존 파일**:
+- interfaces/command_bus.py
+- commands/plugin_commands.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 3.1 플러그인 로딩 시퀀스
+
+---
+
+### src/application/handlers/query_handlers/__init__.py
+**목적/요약**: 쿼리 핸들러 패키지 초기화
+**필수 기능**:
+- 쿼리 핸들러 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 쿼리 핸들러 구현
+
+**필요 맥락/의존 파일**:
+- query_handlers/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.3 Command/Query 패턴
+
+---
+
+### src/application/handlers/query_handlers/panel_handlers.py
+**목적/요약**: 패널 쿼리 핸들러 구현. 패널 조회 로직
+**필수 기능**:
+- GetPanelByIdHandler
+- GetPanelsByWorkspaceHandler
+- SearchPanelsHandler
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.query_bus.IQueryHandler
+- 내부: application.queries.panel_queries.*
+- 내부: infrastructure.persistence.repositories.panel_repository.IPanelRepository
+
+**필요 맥락/의존 파일**:
+- interfaces/query_bus.py
+- queries/panel_queries.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 3.3 데이터 조회 시퀀스
+
+---
+
+### src/application/handlers/query_handlers/plugin_handlers.py
+**목적/요약**: 플러그인 쿼리 핸들러 구현
+**필수 기능**:
+- GetActivePluginsHandler
+- GetPluginByIdHandler
+- SearchPluginsHandler
+
+**사용 모델/의존성**:
+- 내부: application.interfaces.query_bus.IQueryHandler
+- 내부: application.queries.plugin_queries.*
+- 내부: infrastructure.persistence.repositories.plugin_repository.IPluginRepository
+
+**필요 맥락/의존 파일**:
+- interfaces/query_bus.py
+- queries/plugin_queries.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 3.3 데이터 조회 시퀀스
+
+---
+
+### src/application/services/__init__.py
+**목적/요약**: 애플리케이션 서비스 패키지 초기화
+**필수 기능**:
+- 애플리케이션 서비스 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 애플리케이션 서비스 구현
+
+**필요 맥락/의존 파일**:
+- services/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.3 애플리케이션 서비스 인터페이스
+
+---
+
+### src/application/services/authentication_service.py
+**목적/요약**: 인증 서비스. 사용자 인증 및 권한 관리
+**필수 기능**:
+- 사용자 인증
+- 세션 생성/검증
+- 권한 확인
+- 토큰 관리
+
+**사용 모델/의존성**:
+- jwt
+- bcrypt
+- 내부: application.interfaces.services.IApplicationService
+
+**필요 맥락/의존 파일**:
+- interfaces/services.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.3 IAuthenticationService
+
+---
+
+### src/application/services/notification_service.py
+**목적/요약**: 알림 서비스. 시스템 알림 처리
+**필수 기능**:
+- 개별 알림 전송
+- 브로드캐스트 알림
+- 알림 구독 관리
+- 알림 레벨 처리
+
+**사용 모델/의존성**:
+- asyncio
+- typing.Dict, List
+- 내부: application.interfaces.services.IApplicationService
+
+**필요 맥락/의존 파일**:
+- interfaces/services.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.3 INotificationService
+
+---
+
+### src/application/services/plugin_management_service.py
+**목적/요약**: 플러그인 관리 서비스. 플러그인 생명주기 관리
+**필수 기능**:
+- 플러그인 탐색
+- 플러그인 로드/언로드
+- 상태 모니터링
+- 의존성 관리
+
+**사용 모델/의존성**:
+- pathlib.Path
+- 내부: application.interfaces.services.IApplicationService
+- 내부: plugins.core.plugin_manager.PluginManager
+
+**필요 맥락/의존 파일**:
+- interfaces/services.py
+- plugins/core/plugin_manager.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.3 IPluginManagementService
+
+---
+
+### src/application/dto/__init__.py
+**목적/요약**: DTO 패키지 초기화
+**필수 기능**:
+- DTO 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 DTO 클래스
+
+**필요 맥락/의존 파일**:
+- dto/**/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.3 DTO 모델
+
+---
+
+### src/application/dto/requests/__init__.py
+**목적/요약**: 요청 DTO 패키지 초기화
+**필수 기능**:
+- 요청 DTO 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 요청 DTO 클래스
+
+**필요 맥락/의존 파일**:
+- requests/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.3 DTO 모델
+
+---
+
+### src/application/dto/requests/panel_requests.py
+**목적/요약**: 패널 관련 요청 DTO. 외부 입력 데이터 전송
+**필수 기능**:
+- CreatePanelRequest
+- UpdatePanelRequest
+- MovePanelRequest
+- Command 객체로 변환
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- typing.Dict, Optional
+- 내부: application.commands.panel_commands.*
+
+**필요 맥락/의존 파일**:
+- commands/panel_commands.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.3 CreatePanelRequest
+- System_Architecture_Design.md - Section 1.1.3 경계 보호
+
+---
+
+### src/application/dto/requests/plugin_requests.py
+**목적/요약**: 플러그인 관련 요청 DTO
+**필수 기능**:
+- LoadPluginRequest
+- ActivatePluginRequest
+- Command 객체로 변환
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- 내부: application.commands.plugin_commands.*
+
+**필요 맥락/의존 파일**:
+- commands/plugin_commands.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.3 DTO 모델
+
+---
+
+### src/application/dto/responses/__init__.py
+**목적/요약**: 응답 DTO 패키지 초기화
+**필수 기능**:
+- 응답 DTO 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 응답 DTO 클래스
+
+**필요 맥락/의존 파일**:
+- responses/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.3 DTO 모델
+
+---
+
+### src/application/dto/responses/panel_responses.py
+**목적/요약**: 패널 정보 응답 DTO. 도메인 엔티티를 외부 표현으로 변환
+**필수 기능**:
+- PanelResponse
+- PanelListResponse
+- Entity에서 DTO로 변환
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- typing.List, Dict
+- 내부: domain.entities.panel.Panel
+
+**필요 맥락/의존 파일**:
+- domain/entities/panel.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.3 PanelResponse
+- System_Architecture_Design.md - Section 1.1.3 경계 보호
+
+---
+
+### src/application/dto/responses/plugin_responses.py
+**목적/요약**: 플러그인 정보 응답 DTO
+**필수 기능**:
+- PluginResponse
+- PluginStatusResponse
+- Entity에서 DTO로 변환
+
+**사용 모델/의존성**:
+- dataclasses.dataclass
+- 내부: domain.entities.plugin.Plugin
+
+**필요 맥락/의존 파일**:
+- domain/entities/plugin.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 9.3 DTO 모델
+
+---
+
+### src/application/exceptions/__init__.py
+**목적/요약**: 애플리케이션 예외 패키지 초기화
+**필수 기능**:
+- 애플리케이션 예외 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: application_exceptions 모듈
+
+**필요 맥락/의존 파일**:
+- exceptions/application_exceptions.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 10 예외 모델
+
+---
+
+### src/application/exceptions/application_exceptions.py
+**목적/요약**: 애플리케이션 계층 예외. 유효성 검증, 권한 오류 등
+**필수 기능**:
+- ApplicationException 기본 클래스
+- ValidationError
+- PermissionDeniedError
+- UseCaseError
+
+**사용 모델/의존성**:
+- typing.List, Optional
+
+**필요 맥락/의존 파일**:
+- 없음 (독립적)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 10.1, 10.2 예외 모델
+
+---
+
+## Infrastructure Layer (인프라스트럭처 계층)
+
+### src/infrastructure/__init__.py
+**목적/요약**: 인프라스트럭처 계층 패키지 초기화
+**필수 기능**:
+- 인프라스트럭처 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 인프라스트럭처 구현
+
+**필요 맥락/의존 파일**:
+- infrastructure/**/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5 인프라스트럭처 인터페이스
+
+---
+
+### src/infrastructure/persistence/__init__.py
+**목적/요약**: 영속성 패키지 초기화
+**필수 기능**:
+- 영속성 관련 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 영속성 구현
+
+**필요 맥락/의존 파일**:
+- persistence/**/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.1 Repository 구현
+
+---
+
+### src/infrastructure/persistence/database/__init__.py
+**목적/요약**: 데이터베이스 패키지 초기화
+**필수 기능**:
+- 데이터베이스 관련 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 데이터베이스 구현
+
+**필요 맥락/의존 파일**:
+- database/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.3 Data Access 클래스 구조
+
+---
+
+### src/infrastructure/persistence/database/db_context.py
+**목적/요약**: 데이터베이스 컨텍스트 구현. DB 연결 및 세션 관리
+**필수 기능**:
+- DB 연결 관리
+- 세션 팩토리
+- 쿼리 실행
+- 배치 처리
+
+**사용 모델/의존성**:
+- sqlalchemy
+- asyncio
+- contextlib.asynccontextmanager
+- 내부: infrastructure.event_bus.event_bus.IEventPublisher
+
+**필요 맥락/의존 파일**:
+- config/database_config.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.2 IDbContext
+- System_Architecture_Design.md - Section 4.3 DbContext
+
+---
+
+### src/infrastructure/persistence/database/unit_of_work.py
+**목적/요약**: 작업 단위 패턴 구현. 트랜잭션 경계 관리
+**필수 기능**:
+- 트랜잭션 시작/커밋/롤백
+- 리포지토리 팩토리
+- 트랜잭션 스코프 관리
+
+**사용 모델/의존성**:
+- asyncio
+- typing.Dict, Type
+- 내부: infrastructure.persistence.database.db_context.DbContext
+- 내부: domain-models-interfaces.IRepository
+
+**필요 맥락/의존 파일**:
+- database/db_context.py
+- repositories/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.2 IUnitOfWork
+- System_Architecture_Design.md - Section 3.2 명령 실행 시퀀스
+
+---
+
+### src/infrastructure/persistence/database/models/__init__.py
+**목적/요약**: ORM 모델 패키지 초기화
+**필수 기능**:
+- ORM 모델 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: ORM 모델
+
+**필요 맥락/의존 파일**:
+- models/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.3 Data Access 클래스 구조
+
+---
+
+### src/infrastructure/persistence/database/models/panel_model.py
+**목적/요약**: 패널 DB 테이블 매핑. SQLAlchemy ORM 모델
+**필수 기능**:
+- PanelTable 정의
+- 컬럼 매핑 (id, type, title, position, size, state)
+- 관계 정의
+- 인덱스 설정
+
+**사용 모델/의존성**:
+- sqlalchemy
+- sqlalchemy.orm
+
+**필요 맥락/의존 파일**:
+- 없음 (독립적 ORM 모델)
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.3 Data Access 클래스 구조
+
+---
+
+### src/infrastructure/persistence/database/models/plugin_model.py
+**목적/요약**: 플러그인 DB 테이블 매핑
+**필수 기능**:
+- PluginTable 정의
+- 버전, 메타데이터, 상태 컬럼
+- 의존성 관계 테이블
+
+**사용 모델/의존성**:
+- sqlalchemy
+- sqlalchemy.orm
+- sqlalchemy.dialects.postgresql.JSON
+
+**필요 맥락/의존 파일**:
+- 없음 (독립적 ORM 모델)
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.3 Data Access 클래스 구조
+
+---
+
+### src/infrastructure/persistence/database/models/workspace_model.py
+**목적/요약**: 워크스페이스 DB 테이블 매핑
+**필수 기능**:
+- WorkspaceTable 정의
+- 레이아웃, 설정 JSON 컬럼
+- 패널 관계 정의
+
+**사용 모델/의존성**:
+- sqlalchemy
+- sqlalchemy.orm
+- sqlalchemy.dialects.postgresql.JSON
+
+**필요 맥락/의존 파일**:
+- models/panel_model.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.3 Data Access 클래스 구조
+
+---
+
+### src/infrastructure/persistence/repositories/__init__.py
+**목적/요약**: 리포지토리 패키지 초기화
+**필수 기능**:
+- 리포지토리 구현 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 리포지토리 구현
+
+**필요 맥락/의존 파일**:
+- repositories/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.1 Repository 구현
+
+---
+
+### src/infrastructure/persistence/repositories/base_repository.py
+**목적/요약**: 리포지토리 기본 구현. 공통 CRUD 작업
+**필수 기능**:
+- find_by_id, find_all, save, delete
+- 캐싱 로직
+- 도메인 이벤트 발행
+- 엔티티-DB 매핑
+
+**사용 모델/의존성**:
+- typing.TypeVar, Generic, Optional, List, Dict
+- abc.ABC, abstractmethod
+- 내부: domain.entities.base.Entity
+- 내부: infrastructure.persistence.database.db_context.IDbContext
+- 내부: infrastructure.persistence.mappers.IEntityMapper
+
+**필요 맥락/의존 파일**:
+- database/db_context.py
+- mappers/*.py
+- domain/specifications/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.1 IRepository
+- System_Architecture_Design.md - Section 2.4.1 BaseRepository
+
+---
+
+### src/infrastructure/persistence/repositories/panel_repository.py
+**목적/요약**: 패널 데이터 접근. 패널 특화 쿼리 구현
+**필수 기능**:
+- 워크스페이스별 패널 조회
+- 타입별 패널 조회
+- 활성 패널 조회
+- 캐시 관리
+
+**사용 모델/의존성**:
+- typing.List
+- 내부: infrastructure.persistence.repositories.base_repository.BaseRepository
+- 내부: domain.entities.panel.Panel, PanelType
+- 내부: infrastructure.external_services.cache.cache_service.ICacheManager
+
+**필요 맥락/의존 파일**:
+- repositories/base_repository.py
+- mappers/panel_mapper.py
+- database/models/panel_model.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.1 IPanelRepository
+- System_Architecture_Design.md - Section 2.4.1 PanelRepository
+
+---
+
+### src/infrastructure/persistence/repositories/plugin_repository.py
+**목적/요약**: 플러그인 데이터 접근. 패키지 파일 관리 포함
+**필수 기능**:
+- 플러그인 메타데이터 저장
+- 패키지 파일 저장
+- 활성 플러그인 조회
+- 의존성별 조회
+
+**사용 모델/의존성**:
+- typing.List
+- 내부: infrastructure.persistence.repositories.base_repository.BaseRepository
+- 내부: domain.entities.plugin.Plugin, PluginState
+- 내부: infrastructure.external_services.file_storage.file_storage_service.IFileStorage
+
+**필요 맥락/의존 파일**:
+- repositories/base_repository.py
+- mappers/plugin_mapper.py
+- external_services/file_storage/file_storage_service.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.1 IPluginRepository
+- System_Architecture_Design.md - Section 2.4.1 PluginRepository
+
+---
+
+### src/infrastructure/persistence/repositories/workspace_repository.py
+**목적/요약**: 워크스페이스 데이터 접근
+**필수 기능**:
+- 사용자별 워크스페이스 조회
+- 기본 워크스페이스 조회
+- 워크스페이스 설정 저장
+
+**사용 모델/의존성**:
+- typing.List, Optional
+- 내부: infrastructure.persistence.repositories.base_repository.BaseRepository
+- 내부: domain.entities.workspace.Workspace
+
+**필요 맥락/의존 파일**:
+- repositories/base_repository.py
+- mappers/workspace_mapper.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.1 IWorkspaceRepository
+
+---
+
+### src/infrastructure/persistence/mappers/__init__.py
+**목적/요약**: 엔티티 매퍼 패키지 초기화
+**필수 기능**:
+- 매퍼 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 매퍼 구현
+
+**필요 맥락/의존 파일**:
+- mappers/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.3 Mappers
+
+---
+
+### src/infrastructure/persistence/mappers/panel_mapper.py
+**목적/요약**: Panel 엔티티 <-> DB 변환. 도메인 모델과 ORM 모델 매핑
+**필수 기능**:
+- 엔티티를 DB 레코드로 변환
+- DB 레코드를 엔티티로 변환
+- JSON 필드 매핑 (position, size)
+
+**사용 모델/의존성**:
+- json
+- 내부: domain.entities.panel.Panel
+- 내부: domain.value_objects.geometry.Position, Size
+- 내부: infrastructure.persistence.database.models.panel_model.PanelTable
+
+**필요 맥락/의존 파일**:
+- domain/entities/panel.py
+- database/models/panel_model.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.2 IEntityMapper
+- System_Architecture_Design.md - Section 4.3 PanelMapper
+
+---
+
+### src/infrastructure/persistence/mappers/plugin_mapper.py
+**목적/요약**: Plugin 엔티티 <-> DB 변환
+**필수 기능**:
+- 플러그인 버전 매핑
+- 메타데이터 JSON 변환
+- 의존성 리스트 매핑
+
+**사용 모델/의존성**:
+- json
+- 내부: domain.entities.plugin.Plugin
+- 내부: domain.value_objects.plugin_version.PluginVersion
+- 내부: infrastructure.persistence.database.models.plugin_model.PluginTable
+
+**필요 맥락/의존 파일**:
+- domain/entities/plugin.py
+- database/models/plugin_model.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.2 IEntityMapper
+
+---
+
+### src/infrastructure/persistence/mappers/workspace_mapper.py
+**목적/요약**: Workspace 엔티티 <-> DB 변환
+**필수 기능**:
+- 레이아웃 설정 JSON 변환
+- 패널 관계 매핑
+- 워크스페이스 설정 매핑
+
+**사용 모델/의존성**:
+- json
+- 내부: domain.entities.workspace.Workspace
+- 내부: infrastructure.persistence.database.models.workspace_model.WorkspaceTable
+
+**필요 맥락/의존 파일**:
+- domain/entities/workspace.py
+- database/models/workspace_model.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.2 IEntityMapper
+
+---
+
+### src/infrastructure/external_services/__init__.py
+**목적/요약**: 외부 서비스 패키지 초기화
+**필수 기능**:
+- 외부 서비스 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 외부 서비스 구현
+
+**필요 맥락/의존 파일**:
+- external_services/**/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 External Service 통합
+
+---
+
+### src/infrastructure/external_services/file_storage/__init__.py
+**목적/요약**: 파일 스토리지 서비스 패키지 초기화
+**필수 기능**:
+- 파일 스토리지 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 파일 스토리지 구현
+
+**필요 맥락/의존 파일**:
+- file_storage/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 File Storage Service
+
+---
+
+### src/infrastructure/external_services/file_storage/file_storage_service.py
+**목적/요약**: 파일 스토리지 서비스 추상화. 파일 저장/조회 인터페이스
+**필수 기능**:
+- 파일 저장/조회/삭제
+- 메타데이터 관리
+- 스토리지 프로바이더 추상화
+- 파일 유효성 검증
+
+**사용 모델/의존성**:
+- typing.Optional, Dict, List
+- pathlib.Path
+- 내부: infrastructure.external_services.IExternalService
+
+**필요 맥락/의존 파일**:
+- config/app_config.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.3 IFileStorage
+- System_Architecture_Design.md - Section 2.4.2 FileStorageService
+
+---
+
+### src/infrastructure/external_services/file_storage/s3_client.py
+**목적/요약**: AWS S3 스토리지 구현. 클라우드 파일 저장
+**필수 기능**:
+- S3 버킷 연결
+- 파일 업로드/다운로드
+- 객체 메타데이터 관리
+- 버킷 정책 적용
+
+**사용 모델/의존성**:
+- boto3
+- botocore
+- 내부: infrastructure.external_services.file_storage.file_storage_service.IFileStorage
+
+**필요 맥락/의존 파일**:
+- file_storage/file_storage_service.py
+- config/app_config.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 FileStorageService
+
+---
+
+### src/infrastructure/external_services/file_storage/local_storage.py
+**목적/요약**: 로컬 파일시스템 구현. 개발/테스트용 파일 저장
+**필수 기능**:
+- 로컬 디렉토리 관리
+- 파일 읽기/쓰기
+- 경로 보안 검증
+- 메타데이터 파일 관리
+
+**사용 모델/의존성**:
+- pathlib.Path
+- shutil
+- json
+- 내부: infrastructure.external_services.file_storage.file_storage_service.IFileStorage
+
+**필요 맥락/의존 파일**:
+- file_storage/file_storage_service.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 FileStorageService
+
+---
+
+### src/infrastructure/external_services/cache/__init__.py
+**목적/요약**: 캐시 서비스 패키지 초기화
+**필수 기능**:
+- 캐시 서비스 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 캐시 구현
+
+**필요 맥락/의존 파일**:
+- cache/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 Cache Service
+
+---
+
+### src/infrastructure/external_services/cache/cache_service.py
+**목적/요약**: 캐시 관리 서비스. 캐시 추상화 레이어
+**필수 기능**:
+- 캐시 get/set/delete
+- TTL 관리
+- 패턴 기반 무효화
+- 직렬화/역직렬화
+
+**사용 모델/의존성**:
+- typing.Optional, Any
+- json, pickle
+- 내부: infrastructure.external_services.IExternalService
+
+**필요 맥락/의존 파일**:
+- config/app_config.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.3 ICacheService
+- System_Architecture_Design.md - Section 2.4.2 CacheService
+
+---
+
+### src/infrastructure/external_services/cache/redis_client.py
+**목적/요약**: Redis 캐시 구현. 분산 캐시 서비스
+**필수 기능**:
+- Redis 연결 관리
+- 키-값 저장/조회
+- TTL 설정
+- 패턴 스캔 및 삭제
+
+**사용 모델/의존성**:
+- redis.asyncio
+- 내부: infrastructure.external_services.cache.cache_service.ICacheService
+
+**필요 맥락/의존 파일**:
+- cache/cache_service.py
+- config/app_config.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 CacheService
+
+---
+
+### src/infrastructure/external_services/cache/memory_cache.py
+**목적/요약**: 메모리 캐시 구현. 인메모리 캐싱
+**필수 기능**:
+- 딕셔너리 기반 캐싱
+- LRU 제거 정책
+- TTL 관리
+- 최대 크기 제한
+
+**사용 모델/의존성**:
+- collections.OrderedDict
+- threading.RLock
+- time
+- 내부: infrastructure.external_services.cache.cache_service.ICacheService
+
+**필요 맥락/의존 파일**:
+- cache/cache_service.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 CacheService
+
+---
+
+### src/infrastructure/external_services/message_queue/__init__.py
+**목적/요약**: 메시지 큐 서비스 패키지 초기화
+**필수 기능**:
+- 메시지 큐 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 메시지 큐 구현
+
+**필요 맥락/의존 파일**:
+- message_queue/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 Message Queue Service
+
+---
+
+### src/infrastructure/external_services/message_queue/message_queue_service.py
+**목적/요약**: 메시지 큐 관리. 비동기 메시징 추상화
+**필수 기능**:
+- 메시지 발행/구독
+- 컨슈머 관리
+- 메시지 라우팅
+- 에러 핸들링
+
+**사용 모델/의존성**:
+- typing.Dict, Optional
+- asyncio
+- uuid
+- 내부: infrastructure.external_services.IExternalService
+
+**필요 맥락/의존 파일**:
+- config/app_config.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 5.3 IMessageQueue
+- System_Architecture_Design.md - Section 2.4.2 MessageQueueService
+
+---
+
+### src/infrastructure/external_services/message_queue/rabbitmq_client.py
+**목적/요약**: RabbitMQ 구현. AMQP 프로토콜 메시징
+**필수 기능**:
+- RabbitMQ 연결 관리
+- 익스체인지/큐 설정
+- 메시지 발행/소비
+- 확인 메커니즘
+
+**사용 모델/의존성**:
+- aio_pika
+- 내부: infrastructure.external_services.message_queue.message_queue_service.IMessageQueue
+
+**필요 맥락/의존 파일**:
+- message_queue/message_queue_service.py
+- config/app_config.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 MessageQueueService
+
+---
+
+### src/infrastructure/external_services/message_queue/kafka_client.py
+**목적/요약**: Kafka 구현. 분산 스트리밍 플랫폼
+**필수 기능**:
+- Kafka 클러스터 연결
+- 토픽 관리
+- 프로듀서/컨슈머 구현
+- 파티션 관리
+
+**사용 모델/의존성**:
+- aiokafka
+- 내부: infrastructure.external_services.message_queue.message_queue_service.IMessageQueue
+
+**필요 맥락/의존 파일**:
+- message_queue/message_queue_service.py
+- config/app_config.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.4.2 MessageQueueService
+
+---
+
+### src/infrastructure/event_bus/__init__.py
+**목적/요약**: 이벤트 버스 패키지 초기화
+**필수 기능**:
+- 이벤트 버스 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 이벤트 버스 구현
+
+**필요 맥락/의존 파일**:
+- event_bus/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 1.3.2 이벤트 기반 플로우
+
+---
+
+### src/infrastructure/event_bus/event_bus.py
+**목적/요약**: 이벤트 발행/구독 구현. 중앙 이벤트 디스패처
+**필수 기능**:
+- 이벤트 핸들러 등록
+- 이벤트 발행
+- 미들웨어 처리
+- 비동기 이벤트 처리
+
+**사용 모델/의존성**:
+- typing.Dict, List, Type, Callable
+- collections.defaultdict
+- asyncio
+- 내부: domain.events.base.Event
+
+**필요 맥락/의존 파일**:
+- domain/events/base.py
+- event_bus/event_middleware.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 8.1 IEventBus
+- System_Architecture_Design.md - Section 1.3.2 EventBus
+
+---
+
+### src/infrastructure/event_bus/event_handler.py
+**목적/요약**: 이벤트 핸들러 기본 구현
+**필수 기능**:
+- 이벤트 처리 인터페이스
+- 핸들러 우선순위
+- 에러 처리
+- 리트라이 로직
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- enum.Enum - EventResult
+- 내부: domain.events.base.Event
+
+**필요 맥락/의존 파일**:
+- domain/events/base.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 8.1 IEventHandler
+- System_Architecture_Design.md - Section 2.1.3 이벤트 처리 메커니즘
+
+---
+
+### src/infrastructure/event_bus/event_middleware.py
+**목적/요약**: 이벤트 처리 미들웨어. 횡단 관심사 처리
+**필수 기능**:
+- 로깅 미들웨어
+- 에러 핸들링 미들웨어
+- 검증 미들웨어
+- 트랜잭션 미들웨어
+
+**사용 모델/의존성**:
+- typing.Callable
+- logging
+- 내부: domain.events.base.Event
+
+**필요 맥락/의존 파일**:
+- event_bus/event_bus.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 1.3.2 이벤트 기반 플로우
+
+---
+
+### src/infrastructure/command_bus/__init__.py
+**목적/요약**: 명령 버스 패키지 초기화
+**필수 기능**:
+- 명령 버스 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 명령 버스 구현
+
+**필요 맥락/의존 파일**:
+- command_bus/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.3 Command Bus 구현
+
+---
+
+### src/infrastructure/command_bus/command_bus.py
+**목적/요약**: 명령 디스패치 구현. CQRS 명령 처리
+**필수 기능**:
+- 핸들러 등록/조회
+- 명령 디스패치
+- 미들웨어 체인 실행
+- 에러 처리
+
+**사용 모델/의존성**:
+- typing.Dict, Type, List
+- functools.partial
+- 내부: application.interfaces.command_bus.ICommand, ICommandHandler, ICommandBus
+
+**필요 맥락/의존 파일**:
+- application/interfaces/command_bus.py
+- command_bus/command_middleware.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.2 ICommandBus
+- System_Architecture_Design.md - Section 2.2.3 CommandBus
+
+---
+
+### src/infrastructure/command_bus/command_middleware.py
+**목적/요약**: 명령 처리 미들웨어
+**필수 기능**:
+- 로깅 미들웨어
+- 검증 미들웨어
+- 트랜잭션 미들웨어
+- 권한 확인 미들웨어
+
+**사용 모델/의존성**:
+- typing.Callable
+- logging
+- 내부: application.interfaces.command_bus.ICommand
+
+**필요 맥락/의존 파일**:
+- command_bus/command_bus.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.3 Command/Query 패턴
+
+---
+
+### src/infrastructure/query_bus/__init__.py
+**목적/요약**: 쿼리 버스 패키지 초기화
+**필수 기능**:
+- 쿼리 버스 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 쿼리 버스 구현
+
+**필요 맥락/의존 파일**:
+- query_bus/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.3 Query Bus 구현
+
+---
+
+### src/infrastructure/query_bus/query_bus.py
+**목적/요약**: 쿼리 디스패치 구현. CQRS 쿼리 처리
+**필수 기능**:
+- 핸들러 등록/조회
+- 쿼리 디스패치
+- 캐시 통합
+- 결과 반환
+
+**사용 모델/의존성**:
+- typing.Dict, Type, Any
+- 내부: application.interfaces.query_bus.IQuery, IQueryHandler, IQueryBus
+- 내부: infrastructure.query_bus.query_cache.IQueryCache
+
+**필요 맥락/의존 파일**:
+- application/interfaces/query_bus.py
+- query_bus/query_cache.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 4.2 IQueryBus
+- System_Architecture_Design.md - Section 2.2.3 QueryBus
+
+---
+
+### src/infrastructure/query_bus/query_cache.py
+**목적/요약**: 쿼리 결과 캐싱. 읽기 성능 최적화
+**필수 기능**:
+- 쿼리 결과 캐싱
+- 캐시 키 생성
+- TTL 관리
+- 캐시 무효화
+
+**사용 모델/의존성**:
+- typing.Optional, Any
+- hashlib
+- json
+- 내부: infrastructure.external_services.cache.cache_service.ICacheService
+
+**필요 맥락/의존 파일**:
+- external_services/cache/cache_service.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 3.3 데이터 조회 시퀀스
+
+---
+
+### src/infrastructure/exceptions/__init__.py
+**목적/요약**: 인프라스트럭처 예외 패키지 초기화
+**필수 기능**:
+- 인프라스트럭처 예외 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: infrastructure_exceptions 모듈
+
+**필요 맥락/의존 파일**:
+- exceptions/infrastructure_exceptions.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 10 예외 모델
+
+---
+
+### src/infrastructure/exceptions/infrastructure_exceptions.py
+**목적/요약**: 인프라스트럭처 계층 예외. 기술적 오류 표현
+**필수 기능**:
+- InfrastructureException 기본 클래스
+- DatabaseError
+- ServiceNotConnectedError
+- NetworkError
+
+**사용 모델/의존성**:
+- typing.Optional
+
+**필요 맥락/의존 파일**:
+- 없음 (독립적)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 10.1, 10.2 예외 모델
+
+---
+
+## Presentation Layer (프레젠테이션 계층)
+
+### src/presentation/__init__.py
+**목적/요약**: 프레젠테이션 계층 패키지 초기화
+**필수 기능**:
+- UI 관련 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 프레젠테이션 구현
+
+**필요 맥락/의존 파일**:
+- presentation/**/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6 프레젠테이션 인터페이스
+
+---
+
+### src/presentation/views/__init__.py
+**목적/요약**: View 패키지 초기화
+**필수 기능**:
+- View 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: View 구현
+
+**필요 맥락/의존 파일**:
+- views/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.1 View 인터페이스
+
+---
+
+### src/presentation/views/base_view.py
+**목적/요약**: View 기본 클래스. MVP 패턴의 View 추상화
+**필수 기능**:
+- Presenter 바인딩
+- 초기화/표시/숨김/종료
+- 이벤트 바인딩
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- typing.Optional
+- PyQt5.QtWidgets.QWidget
+
+**필요 맥락/의존 파일**:
+- presenters/base_presenter.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.1 IView
+- System_Architecture_Design.md - Section 2.1.1 View 컴포넌트 명세
+
+---
+
+### src/presentation/views/main_view.py
+**목적/요약**: 메인 윈도우 뷰. 애플리케이션 주 창
+**필수 기능**:
+- 메뉴바, 툴바, 상태바
+- 패널 컨테이너 관리
+- 도킹 영역 관리
+- 전체 레이아웃 관리
+
+**사용 모델/의존성**:
+- PyQt5.QtWidgets.*
+- PyQt5.QtCore.pyqtSignal
+- 내부: presentation.views.base_view.BaseView
+- 내부: presentation.views.panel_view.PanelView
+
+**필요 맥락/의존 파일**:
+- views/base_view.py
+- views/panel_view.py
+- presenters/main_presenter.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.1 IMainView
+- System_Architecture_Design.md - Section 2.1.1 View 컴포넌트 명세
+
+---
+
+### src/presentation/views/panel_view.py
+**목적/요약**: 패널 뷰 구현. 개별 패널 UI
+**필수 기능**:
+- 패널 헤더 (제목, 컨트롤 버튼)
+- 컨텐츠 영역
+- 상태바
+- 크기 조절 핸들
+
+**사용 모델/의존성**:
+- PyQt5.QtWidgets.*
+- PyQt5.QtCore.pyqtSignal
+- 내부: presentation.views.base_view.BaseView
+- 내부: presentation.widgets.panel_header.PanelHeader
+- 내부: presentation.widgets.panel_status_bar.PanelStatusBar
+
+**필요 맥락/의존 파일**:
+- views/base_view.py
+- widgets/panel_header.py
+- widgets/panel_status_bar.py
+- presenters/panel_presenter.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.1 IPanelView
+- System_Architecture_Design.md - Section 2.1.1 PanelView
+
+---
+
+### src/presentation/views/plugin_manager_view.py
+**목적/요약**: 플러그인 관리 UI. 플러그인 설치/관리 인터페이스
+**필수 기능**:
+- 플러그인 목록 표시
+- 설치/제거 버튼
+- 플러그인 상세 정보
+- 설정 패널
+
+**사용 모델/의존성**:
+- PyQt5.QtWidgets.*
+- 내부: presentation.views.base_view.BaseView
+- 내부: presentation.view_models.plugin_view_model.PluginViewModel
+
+**필요 맥락/의존 파일**:
+- views/base_view.py
+- view_models/plugin_view_model.py
+- presenters/plugin_presenter.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1 Presentation Layer
+
+---
+
+### src/presentation/presenters/__init__.py
+**목적/요약**: Presenter 패키지 초기화
+**필수 기능**:
+- Presenter 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: Presenter 구현
+
+**필요 맥락/의존 파일**:
+- presenters/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.2 Presenter 인터페이스
+
+---
+
+### src/presentation/presenters/base_presenter.py
+**목적/요약**: Presenter 기본 클래스. MVP 패턴의 Presenter 추상화
+**필수 기능**:
+- View 바인딩
+- 초기화/종료
+- 이벤트 핸들링 인터페이스
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- typing.Optional
+- 내부: presentation.views.base_view.IView
+
+**필요 맥락/의존 파일**:
+- views/base_view.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.2 IPresenter
+- System_Architecture_Design.md - Section 2.1.2 Widget 계층 구조
+
+---
+
+### src/presentation/presenters/main_presenter.py
+**목적/요약**: 메인 윈도우 프레젠터. 전체 애플리케이션 흐름 제어
+**필수 기능**:
+- 워크스페이스 로드/저장
+- 패널 생성/삭제
+- 메뉴 액션 처리
+- 애플리케이션 상태 관리
+
+**사용 모델/의존성**:
+- asyncio
+- 내부: presentation.presenters.base_presenter.BasePresenter
+- 내부: application.use_cases.workspace.*
+- 내부: application.use_cases.panel.*
+
+**필요 맥락/의존 파일**:
+- presenters/base_presenter.py
+- views/main_view.py
+- application/use_cases/workspace/*
+- application/use_cases/panel/*
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.2 IMainPresenter
+- System_Architecture_Design.md - Section 2.2.1 ApplicationController
+
+---
+
+### src/presentation/presenters/panel_presenter.py
+**목적/요약**: 패널 프레젠터. 개별 패널 로직 처리
+**필수 기능**:
+- 패널 상태 변경 처리
+- 컨텐츠 업데이트
+- 사용자 인터랙션 처리
+- 패널 이벤트 발행
+
+**사용 모델/의존성**:
+- asyncio
+- 내부: presentation.presenters.base_presenter.BasePresenter
+- 내부: application.commands.panel_commands.*
+- 내부: infrastructure.command_bus.command_bus.ICommandBus
+
+**필요 맥락/의존 파일**:
+- presenters/base_presenter.py
+- views/panel_view.py
+- application/commands/panel_commands.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.2 IPanelPresenter
+- System_Architecture_Design.md - Section 2.2.1 PanelController
+
+---
+
+### src/presentation/presenters/plugin_presenter.py
+**목적/요약**: 플러그인 관리 프레젠터
+**필수 기능**:
+- 플러그인 목록 관리
+- 플러그인 로드/언로드
+- 플러그인 설정 처리
+
+**사용 모델/의존성**:
+- asyncio
+- 내부: presentation.presenters.base_presenter.BasePresenter
+- 내부: application.use_cases.plugin.*
+
+**필요 맥락/의존 파일**:
+- presenters/base_presenter.py
+- views/plugin_manager_view.py
+- application/use_cases/plugin/*
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1 Presentation Layer
+
+---
+
+### src/presentation/view_models/__init__.py
+**목적/요약**: ViewModel 패키지 초기화
+**필수 기능**:
+- ViewModel 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: ViewModel 구현
+
+**필요 맥락/의존 파일**:
+- view_models/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.3 ViewModel 인터페이스
+
+---
+
+### src/presentation/view_models/panel_view_model.py
+**목적/요약**: 패널 데이터 바인딩. 패널 UI 상태 관리
+**필수 기능**:
+- 패널 속성 바인딩
+- 변경 알림
+- 모델-뷰 동기화
+- 데이터 변환
+
+**사용 모델/의존성**:
+- PyQt5.QtCore.QObject, pyqtSignal
+- typing.Dict
+- 내부: domain.entities.panel.Panel
+
+**필요 맥락/의존 파일**:
+- domain/entities/panel.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 6.3 IPanelViewModel
+- System_Architecture_Design.md - Section 2.1.2 Widget 계층 구조
+
+---
+
+### src/presentation/view_models/plugin_view_model.py
+**목적/요약**: 플러그인 데이터 바인딩
+**필수 기능**:
+- 플러그인 상태 바인딩
+- 설치 진행률 관리
+- 플러그인 메타데이터 표시
+
+**사용 모델/의존성**:
+- PyQt5.QtCore.QObject, pyqtSignal
+- 내부: domain.entities.plugin.Plugin
+
+**필요 맥락/의존 파일**:
+- domain/entities/plugin.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1 Presentation Layer
+
+---
+
+### src/presentation/view_models/workspace_view_model.py
+**목적/요약**: 워크스페이스 데이터 바인딩
+**필수 기능**:
+- 워크스페이스 설정 바인딩
+- 패널 컬렉션 관리
+- 레이아웃 상태 동기화
+
+**사용 모델/의존성**:
+- PyQt5.QtCore.QObject, pyqtSignal
+- typing.List
+- 내부: domain.entities.workspace.Workspace
+- 내부: presentation.view_models.panel_view_model.PanelViewModel
+
+**필요 맥락/의존 파일**:
+- domain/entities/workspace.py
+- view_models/panel_view_model.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1 Presentation Layer
+
+---
+
+### src/presentation/widgets/__init__.py
+**목적/요약**: 커스텀 위젯 패키지 초기화
+**필수 기능**:
+- 위젯 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 위젯 구현
+
+**필요 맥락/의존 파일**:
+- widgets/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.2 Widget 계층 구조
+
+---
+
+### src/presentation/widgets/base_widget.py
+**목적/요약**: 위젯 기본 클래스. 공통 위젯 기능
+**필수 기능**:
+- 스타일 속성 관리
+- 속성 바인딩
+- 스타일 적용
+- 이벤트 처리
+
+**사용 모델/의존성**:
+- PyQt5.QtWidgets.QWidget
+- PyQt5.QtCore.pyqtSignal
+- typing.Dict, Any, List
+
+**필요 맥락/의존 파일**:
+- 없음 (기본 클래스)
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.2 BaseWidget
+
+---
+
+### src/presentation/widgets/composite_widget.py
+**목적/요약**: 복합 위젯 기본 클래스. 여러 위젯 조합
+**필수 기능**:
+- 자식 위젯 관리
+- 레이아웃 매니저 통합
+- 이벤트 전파
+
+**사용 모델/의존성**:
+- typing.List
+- 내부: presentation.widgets.base_widget.BaseWidget
+
+**필요 맥락/의존 파일**:
+- widgets/base_widget.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.2 CompositeWidget
+
+---
+
+### src/presentation/widgets/dockable_widget.py
+**목적/요약**: 도킹 가능 위젯. 도킹/플로팅 지원
+**필수 기능**:
+- 도킹 상태 관리
+- 도킹 제약 조건
+- 도킹 애니메이션
+- 플로팅 모드
+
+**사용 모델/의존성**:
+- PyQt5.QtCore.pyqtSignal
+- enum.Enum - DockState, DockPosition
+- 내부: presentation.widgets.composite_widget.CompositeWidget
+
+**필요 맥락/의존 파일**:
+- widgets/composite_widget.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.2 DockableWidget
+
+---
+
+### src/presentation/widgets/panel_header.py
+**목적/요약**: 패널 헤더 위젯. 패널 제목과 컨트롤 버튼
+**필수 기능**:
+- 제목 표시/편집
+- 최소화/최대화/닫기 버튼
+- 드래그 핸들
+- 메뉴 버튼
+
+**사용 모델/의존성**:
+- PyQt5.QtWidgets.*
+- PyQt5.QtCore.pyqtSignal
+- 내부: presentation.widgets.base_widget.BaseWidget
+
+**필요 맥락/의존 파일**:
+- widgets/base_widget.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.1 PanelView
+
+---
+
+### src/presentation/widgets/panel_status_bar.py
+**목적/요약**: 패널 상태바 위젯. 패널 상태 정보 표시
+**필수 기능**:
+- 상태 메시지 표시
+- 진행률 표시
+- 아이콘 표시
+- 메시지 레벨별 스타일
+
+**사용 모델/의존성**:
+- PyQt5.QtWidgets.*
+- enum.Enum - StatusLevel
+- 내부: presentation.widgets.base_widget.BaseWidget
+
+**필요 맥락/의존 파일**:
+- widgets/base_widget.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.1 PanelView
+
+---
+
+### src/presentation/controllers/__init__.py
+**목적/요약**: 컨트롤러 패키지 초기화
+**필수 기능**:
+- 컨트롤러 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 컨트롤러 구현
+
+**필요 맥락/의존 파일**:
+- controllers/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.1 Controller 설계
+
+---
+
+### src/presentation/controllers/application_controller.py
+**목적/요약**: 전체 앱 흐름 제어. Use Case 조정
+**필수 기능**:
+- Use Case 실행
+- 트랜잭션 관리
+- 에러 처리
+- 실행 컨텍스트 관리
+
+**사용 모델/의존성**:
+- asyncio
+- uuid
+- datetime
+- 내부: application.interfaces.command_bus.ICommandBus
+- 내부: application.interfaces.query_bus.IQueryBus
+- 내부: infrastructure.event_bus.event_bus.IEventBus
+
+**필요 맥락/의존 파일**:
+- application/interfaces/*.py
+- infrastructure/command_bus/command_bus.py
+- infrastructure/query_bus/query_bus.py
+- infrastructure/event_bus/event_bus.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.1 ApplicationController
+
+---
+
+### src/presentation/controllers/panel_controller.py
+**목적/요약**: 패널 관련 작업 제어
+**필수 기능**:
+- 패널 CRUD 작업
+- 레이아웃 검증
+- 권한 확인
+- 이벤트 발행
+
+**사용 모델/의존성**:
+- asyncio
+- 내부: domain.services.panel_layout_service.PanelLayoutService
+- 내부: application.services.*
+- 내부: infrastructure.event_bus.event_bus.IEventPublisher
+
+**필요 맥락/의존 파일**:
+- domain/services/panel_layout_service.py
+- application/services/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.2.1 PanelController
+
+---
+
+### src/presentation/events/__init__.py
+**목적/요약**: UI 이벤트 패키지 초기화
+**필수 기능**:
+- UI 이벤트 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: UI 이벤트 구현
+
+**필요 맥락/의존 파일**:
+- events/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.3 이벤트 처리 메커니즘
+
+---
+
+### src/presentation/events/event_processor.py
+**목적/요약**: 중앙 이벤트 처리기. UI 이벤트 디스패치
+**필수 기능**:
+- 이벤트 핸들러 등록
+- 이벤트 필터링
+- 우선순위 처리
+- 이벤트 큐 관리
+
+**사용 모델/의존성**:
+- typing.Dict, List
+- collections.defaultdict
+- queue.Queue
+- asyncio
+
+**필요 맥락/의존 파일**:
+- events/event_handler_chain.py
+- events/ui_event_mapper.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.3 EventProcessor
+
+---
+
+### src/presentation/events/event_handler_chain.py
+**목적/요약**: 이벤트 핸들러 체인. 순차적 이벤트 처리
+**필수 기능**:
+- 핸들러 체인 구성
+- 순차 실행
+- 전파 중단
+- 결과 집계
+
+**사용 모델/의존성**:
+- typing.List
+- enum.Enum - EventResult
+- asyncio
+
+**필요 맥락/의존 파일**:
+- infrastructure/event_bus/event_handler.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.3 EventHandlerChain
+
+---
+
+### src/presentation/events/ui_event_mapper.py
+**목적/요약**: UI 이벤트를 도메인 이벤트로 매핑
+**필수 기능**:
+- Qt 이벤트 매핑
+- 도메인 이벤트 생성
+- 매핑 규칙 관리
+
+**사용 모델/의존성**:
+- typing.Dict, Type, Callable, Optional
+- PyQt5.QtCore.QEvent
+- 내부: domain.events.base.Event
+
+**필요 맥락/의존 파일**:
+- domain/events/base.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 2.1.3 UIEventMapper
+
+---
+
+## Plugin System (플러그인 시스템)
+
+### src/plugins/__init__.py
+**목적/요약**: 플러그인 시스템 패키지 초기화
+**필수 기능**:
+- 플러그인 시스템 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 플러그인 시스템 구현
+
+**필요 맥락/의존 파일**:
+- plugins/**/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 Plugin 클래스 구조
+
+---
+
+### src/plugins/core/__init__.py
+**목적/요약**: 플러그인 코어 시스템 패키지 초기화
+**필수 기능**:
+- 코어 플러그인 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 플러그인 코어 구현
+
+**필요 맥락/의존 파일**:
+- core/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 7 플러그인 인터페이스
+
+---
+
+### src/plugins/core/plugin_interface.py
+**목적/요약**: 플러그인 기본 인터페이스. 모든 플러그인이 구현해야 할 계약
+**필수 기능**:
+- initialize, activate, deactivate, cleanup
+- 메타데이터 제공
+- 컨텍스트 접근
+
+**사용 모델/의존성**:
+- abc.ABC, abstractmethod
+- 내부: plugins.core.plugin_context.PluginContext
+
+**필요 맥락/의존 파일**:
+- core/plugin_context.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 7.1 IPlugin
+- System_Architecture_Design.md - Section 4.2 IPlugin
+
+---
+
+### src/plugins/core/plugin_host.py
+**목적/요약**: 플러그인 호스트 구현. 플러그인 실행 환경 제공
+**필수 기능**:
+- 플러그인 로드/언로드
+- 메시지 전달
+- 플러그인 목록 관리
+- 리소스 제공
+
+**사용 모델/의존성**:
+- typing.List, Dict
+- asyncio
+- 내부: plugins.core.plugin_interface.IPlugin
+- 내부: plugins.core.plugin_manager.PluginManager
+
+**필요 맥락/의존 파일**:
+- core/plugin_interface.py
+- core/plugin_manager.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 7.1 IPluginHost
+- System_Architecture_Design.md - Section 4.2 Plugin Runtime Classes
+
+---
+
+### src/plugins/core/plugin_manager.py
+**목적/요약**: 플러그인 생명주기 관리. 플러그인 시스템 중앙 관리자
+**필수 기능**:
+- 플러그인 탐색
+- 설치/제거
+- 로드/언로드
+- 상태 모니터링
+- 의존성 관리
+
+**사용 모델/의존성**:
+- pathlib.Path
+- typing.List, Dict
+- 내부: plugins.core.plugin_registry.PluginRegistry
+- 내부: plugins.core.plugin_loader.PluginLoader
+- 내부: plugins.core.plugin_sandbox.PluginSandbox
+
+**필요 맥락/의존 파일**:
+- core/plugin_registry.py
+- core/plugin_loader.py
+- core/plugin_sandbox.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 PluginManager
+- System_Architecture_Design.md - Section 3.1 플러그인 로딩 시퀀스
+
+---
+
+### src/plugins/core/plugin_loader.py
+**목적/요약**: 플러그인 동적 로딩. 플러그인 모듈 임포트 및 인스턴스 생성
+**필수 기능**:
+- 모듈 동적 로드
+- 플러그인 인스턴스 생성
+- 인터페이스 검증
+- 메타데이터 추출
+
+**사용 모델/의존성**:
+- importlib
+- pathlib.Path
+- typing.Type
+- 내부: plugins.core.plugin_interface.IPlugin
+
+**필요 맥락/의존 파일**:
+- core/plugin_interface.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 7.1 IPluginLoader
+- System_Architecture_Design.md - Section 4.2 PluginLoader
+
+---
+
+### src/plugins/core/plugin_sandbox.py
+**목적/요약**: 플러그인 샌드박스 환경. 플러그인 격리 실행
+**필수 기능**:
+- 컨테이너 생성
+- 리소스 제한
+- 격리 실행
+- 리소스 모니터링
+
+**사용 모델/의존성**:
+- typing.Dict, Callable, Any
+- resource
+- 내부: domain.value_objects.identifiers.PluginId
+
+**필요 맥락/의존 파일**:
+- domain/value_objects/identifiers.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 7.1 IPluginSandbox
+- System_Architecture_Design.md - Section 4.2 PluginSandbox
+
+---
+
+### src/plugins/core/plugin_context.py
+**목적/요약**: 플러그인 실행 컨텍스트. 플러그인이 접근할 수 있는 서비스
+**필수 기능**:
+- 서비스 로케이터 접근
+- 이벤트 버스 접근
+- 권한 확인
+- 로깅
+
+**사용 모델/의존성**:
+- logging
+- 내부: plugins.services.service_locator.IServiceLocator
+- 내부: infrastructure.event_bus.event_bus.IEventBus
+- 내부: plugins.services.permission_manager.IPermissionManager
+
+**필요 맥락/의존 파일**:
+- services/service_locator.py
+- services/permission_manager.py
+- infrastructure/event_bus/event_bus.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 PluginContext
+
+---
+
+### src/plugins/core/plugin_registry.py
+**목적/요약**: 플러그인 레지스트리. 설치된 플러그인 관리
+**필수 기능**:
+- 플러그인 등록/해제
+- 메타데이터 저장
+- 플러그인 검색
+- 버전 관리
+
+**사용 모델/의존성**:
+- typing.Dict, List, Optional
+- 내부: domain.entities.plugin.Plugin
+- 내부: domain.value_objects.plugin_version.PluginVersion
+
+**필요 맥락/의존 파일**:
+- domain/entities/plugin.py
+- domain/value_objects/plugin_version.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 Plugin Runtime Classes
+
+---
+
+### src/plugins/services/__init__.py
+**목적/요약**: 플러그인 서비스 패키지 초기화
+**필수 기능**:
+- 플러그인 서비스 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 플러그인 서비스 구현
+
+**필요 맥락/의존 파일**:
+- services/*.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 7.2 플러그인 서비스 인터페이스
+
+---
+
+### src/plugins/services/service_locator.py
+**목적/요약**: 서비스 로케이터 패턴. 플러그인이 서비스 접근
+**필수 기능**:
+- 서비스 등록
+- 서비스 조회
+- 서비스 생명주기 관리
+- 의존성 주입
+
+**사용 모델/의존성**:
+- typing.Dict, Type, Any
+- abc.ABC, abstractmethod
+
+**필요 맥락/의존 파일**:
+- 없음 (독립적)
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 7.2 IServiceLocator
+
+---
+
+### src/plugins/services/permission_manager.py
+**목적/요약**: 플러그인 권한 관리. 플러그인 액세스 제어
+**필수 기능**:
+- 권한 확인
+- 권한 부여/취소
+- 권한 정책 관리
+- 감사 로깅
+
+**사용 모델/의존성**:
+- typing.Set, Dict
+- 내부: domain.value_objects.permissions.Permission
+
+**필요 맥락/의존 파일**:
+- domain/value_objects/permissions.py
+
+**참조 문서**:
+- domain-models-interfaces.md - Section 7.2 IPermissionManager
+
+---
+
+### src/plugins/built_in/__init__.py
+**목적/요약**: 내장 플러그인 패키지 초기화
+**필수 기능**:
+- 내장 플러그인 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 내장 플러그인 구현
+
+**필요 맥락/의존 파일**:
+- built_in/**/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 Plugin 클래스 구조
+
+---
+
+### src/plugins/built_in/text_editor/__init__.py
+**목적/요약**: 텍스트 에디터 플러그인 패키지 초기화
+**필수 기능**:
+- 텍스트 에디터 플러그인 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 텍스트 에디터 구현
+
+**필요 맥락/의존 파일**:
+- text_editor/*.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 TextEditorPlugin
+
+---
+
+### src/plugins/built_in/text_editor/text_editor_plugin.py
+**목적/요약**: 텍스트 에디터 플러그인 구현. 코드/텍스트 편집 기능
+**필수 기능**:
+- 신택스 하이라이팅
+- 자동 완성
+- 찾기/바꾸기
+- 멀티 커서
+- 플러그인 인터페이스 구현
+
+**사용 모델/의존성**:
+- 내부: plugins.core.plugin_interface.IPlugin
+- 내부: plugins.built_in.text_editor.text_editor_view.TextEditorView
+- 내부: plugins.built_in.text_editor.text_editor_model.TextEditorModel
+
+**필요 맥락/의존 파일**:
+- plugins/core/plugin_interface.py
+- text_editor/text_editor_view.py
+- text_editor/text_editor_model.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 TextEditorPlugin
+
+---
+
+### src/plugins/built_in/text_editor/text_editor_view.py
+**목적/요약**: 에디터 뷰. 텍스트 편집 UI
+**필수 기능**:
+- 텍스트 영역
+- 줄 번호
+- 미니맵
+- 상태바
+
+**사용 모델/의존성**:
+- PyQt5.QtWidgets.QPlainTextEdit
+- PyQt5.Qsci.QsciScintilla (선택적)
+
+**필요 맥락/의존 파일**:
+- presentation/views/base_view.py
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 TextEditorPlugin
+
+---
+
+### src/plugins/built_in/text_editor/text_editor_model.py
+**목적/요약**: 에디터 모델. 텍스트 데이터 관리
+**필수 기능**:
+- 텍스트 버퍼 관리
+- Undo/Redo 스택
+- 파일 I/O
+- 인코딩 감지
+
+**사용 모델/의존성**:
+- typing.List, Optional
+- codecs
+
+**필요 맥락/의존 파일**:
+- 없음 (독립적 모델)
+
+**참조 문서**:
+- System_Architecture_Design.md - Section 4.2 TextEditorPlugin
+
+---
+
+### src/plugins/built_in/terminal/__init__.py
+**목적/요약**: 터미널 플러그인 패키지 초기화
+**필수 기능**:
+- 터미널 플러그인 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 터미널 구현
+
+**필요 맥락/의존 파일**:
+- terminal/terminal_plugin.py
+
+**참조 문서**:
+- System_Architecture_Design.md - 플러그인 시스템
+
+---
+
+### src/plugins/built_in/terminal/terminal_plugin.py
+**목적/요약**: 터미널 플러그인 구현. 명령줄 인터페이스 제공
+**필수 기능**:
+- 쉘 프로세스 관리
+- 입출력 처리
+- ANSI 색상 지원
+- 히스토리 관리
+
+**사용 모델/의존성**:
+- subprocess
+- pty (Unix) / winpty (Windows)
+- 내부: plugins.core.plugin_interface.IPlugin
+
+**필요 맥락/의존 파일**:
+- plugins/core/plugin_interface.py
+
+**참조 문서**:
+- System_Architecture_Design.md - 플러그인 시스템
+
+---
+
+### src/plugins/built_in/file_explorer/__init__.py
+**목적/요약**: 파일 탐색기 플러그인 패키지 초기화
+**필수 기능**:
+- 파일 탐색기 플러그인 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 파일 탐색기 구현
+
+**필요 맥락/의존 파일**:
+- file_explorer/explorer_plugin.py
+
+**참조 문서**:
+- System_Architecture_Design.md - 플러그인 시스템
+
+---
+
+### src/plugins/built_in/file_explorer/explorer_plugin.py
+**목적/요약**: 파일 탐색기 구현. 파일 시스템 탐색 UI
+**필수 기능**:
+- 트리 뷰 표시
+- 파일/폴더 생성/삭제/이름변경
+- 드래그 앤 드롭
+- 컨텍스트 메뉴
+- 파일 검색
+
+**사용 모델/의존성**:
+- pathlib.Path
+- PyQt5.QtWidgets.QTreeView
+- 내부: plugins.core.plugin_interface.IPlugin
+
+**필요 맥락/의존 파일**:
+- plugins/core/plugin_interface.py
+
+**참조 문서**:
+- System_Architecture_Design.md - 플러그인 시스템
+
+---
+
+## Tests (테스트)
+
+### tests/__init__.py
+**목적/요약**: 테스트 패키지 초기화
+**필수 기능**:
+- 테스트 헬퍼 함수 제공
+
+**사용 모델/의존성**:
+- pytest
+
+**필요 맥락/의존 파일**:
+- 없음
+
+**참조 문서**:
+- Testing_Strategy.md - 테스트 전략
+
+---
+
+### tests/unit/__init__.py
+**목적/요약**: 단위 테스트 패키지 초기화
+**필수 기능**:
+- 단위 테스트 공통 설정
+
+**사용 모델/의존성**:
+- pytest
+
+**필요 맥락/의존 파일**:
+- 없음
+
+**참조 문서**:
+- Testing_Strategy.md - 단위 테스트
+
+---
+
+### tests/unit/domain/__init__.py
+**목적/요약**: 도메인 계층 테스트 패키지 초기화
+**필수 기능**:
+- 도메인 테스트 픽스처
+
+**사용 모델/의존성**:
+- pytest
+
+**필요 맥락/의존 파일**:
+- src/domain/**
+
+**참조 문서**:
+- Testing_Strategy.md - 도메인 테스트
+
+---
+
+### tests/unit/application/__init__.py
+**목적/요약**: 애플리케이션 계층 테스트 패키지 초기화
+**필수 기능**:
+- 애플리케이션 테스트 픽스처
+
+**사용 모델/의존성**:
+- pytest
+- unittest.mock
+
+**필요 맥락/의존 파일**:
+- src/application/**
+
+**참조 문서**:
+- Testing_Strategy.md - 애플리케이션 테스트
+
+---
+
+### tests/unit/infrastructure/__init__.py
+**목적/요약**: 인프라스트럭처 계층 테스트 패키지 초기화
+**필수 기능**:
+- 인프라 테스트 픽스처
+
+**사용 모델/의존성**:
+- pytest
+- unittest.mock
+
+**필요 맥락/의존 파일**:
+- src/infrastructure/**
+
+**참조 문서**:
+- Testing_Strategy.md - 인프라 테스트
+
+---
+
+### tests/unit/presentation/__init__.py
+**목적/요약**: 프레젠테이션 계층 테스트 패키지 초기화
+**필수 기능**:
+- UI 테스트 픽스처
+
+**사용 모델/의존성**:
+- pytest
+- pytest-qt
+
+**필요 맥락/의존 파일**:
+- src/presentation/**
+
+**참조 문서**:
+- Testing_Strategy.md - UI 테스트
+
+---
+
+### tests/integration/__init__.py
+**목적/요약**: 통합 테스트 패키지 초기화
+**필수 기능**:
+- 통합 테스트 설정
+
+**사용 모델/의존성**:
+- pytest
+- testcontainers
+
+**필요 맥락/의존 파일**:
+- 전체 시스템
+
+**참조 문서**:
+- Testing_Strategy.md - 통합 테스트
+
+---
+
+### tests/integration/repository_tests/__init__.py
+**목적/요약**: 리포지토리 통합 테스트 패키지
+**필수 기능**:
+- DB 테스트 픽스처
+
+**사용 모델/의존성**:
+- pytest
+- sqlalchemy
+- testcontainers-postgres
+
+**필요 맥락/의존 파일**:
+- src/infrastructure/persistence/repositories/**
+
+**참조 문서**:
+- Testing_Strategy.md - 리포지토리 테스트
+
+---
+
+### tests/integration/service_tests/__init__.py
+**목적/요약**: 서비스 통합 테스트 패키지
+**필수 기능**:
+- 서비스 테스트 픽스처
+
+**사용 모델/의존성**:
+- pytest
+- httpx
+
+**필요 맥락/의존 파일**:
+- src/infrastructure/external_services/**
+
+**참조 문서**:
+- Testing_Strategy.md - 서비스 테스트
+
+---
+
+### tests/integration/plugin_tests/__init__.py
+**목적/요약**: 플러그인 통합 테스트 패키지
+**필수 기능**:
+- 플러그인 테스트 환경
+
+**사용 모델/의존성**:
+- pytest
+- tempfile
+
+**필요 맥락/의존 파일**:
+- src/plugins/**
+
+**참조 문서**:
+- Testing_Strategy.md - 플러그인 테스트
+
+---
+
+### tests/e2e/__init__.py
+**목적/요약**: End-to-End 테스트 패키지 초기화
+**필수 기능**:
+- E2E 테스트 설정
+
+**사용 모델/의존성**:
+- pytest
+- selenium
+
+**필요 맥락/의존 파일**:
+- 전체 시스템
+
+**참조 문서**:
+- Testing_Strategy.md - E2E 테스트
+
+---
+
+### tests/e2e/scenarios/__init__.py
+**목적/요약**: 시나리오 기반 테스트 패키지
+**필수 기능**:
+- 사용자 시나리오 테스트
+
+**사용 모델/의존성**:
+- pytest
+- behave
+
+**필요 맥락/의존 파일**:
+- 전체 시스템
+
+**참조 문서**:
+- Testing_Strategy.md - 시나리오 테스트
+
+---
+
+## Configuration (설정)
+
+### config/__init__.py
+**목적/요약**: 설정 패키지 초기화
+**필수 기능**:
+- 설정 클래스 익스포트
+
+**사용 모델/의존성**:
+- 내부: 설정 모듈
+
+**필요 맥락/의존 파일**:
+- config/*.py
+
+**참조 문서**:
+- Deployment_Configuration.md - 설정 관리
+
+---
+
+### config/app_config.py
+**목적/요약**: 애플리케이션 전체 설정. 환경별 설정 관리
+**필수 기능**:
+- 환경 변수 로드
+- 설정 검증
+- 기본값 제공
+- 설정 오버라이드
+
+**사용 모델/의존성**:
+- os
+- python-dotenv
+- pydantic.BaseSettings
+
+**필요 맥락/의존 파일**:
+- .env 파일
+
+**참조 문서**:
+- Deployment_Configuration.md - 애플리케이션 설정
+
+---
+
+### config/database_config.py
+**목적/요약**: 데이터베이스 연결 설정
+**필수 기능**:
+- DB 연결 문자열 구성
+- 연결 풀 설정
+- 타임아웃 설정
+- SSL 설정
+
+**사용 모델/의존성**:
+- sqlalchemy.engine.URL
+- pydantic.BaseSettings
+
+**필요 맥락/의존 파일**:
+- config/app_config.py
+
+**참조 문서**:
+- Deployment_Configuration.md - 데이터베이스 설정
+
+---
+
+### config/plugin_config.py
+**목적/요약**: 플러그인 시스템 설정
+**필수 기능**:
+- 플러그인 디렉토리 설정
+- 샌드박스 설정
+- 리소스 제한 설정
+- 화이트리스트/블랙리스트
+
+**사용 모델/의존성**:
+- pathlib.Path
+- typing.List, Dict
+
+**필요 맥락/의존 파일**:
+- config/app_config.py
+
+**참조 문서**:
+- Plugin_Development_Guide.md - 플러그인 설정
+
+---
+
+### config/logging_config.py
+**목적/요약**: 로깅 설정. 로그 레벨 및 포맷 관리
+**필수 기능**:
+- 로거 설정
+- 핸들러 설정
+- 포매터 설정
+- 로그 로테이션
+
+**사용 모델/의존성**:
+- logging
+- logging.handlers
+- loguru (선택적)
+
+**필요 맥락/의존 파일**:
+- config/app_config.py
+
+**참조 문서**:
+- Deployment_Configuration.md - 로깅 설정
+
+---
+
+## Migrations (마이그레이션)
+
+### migrations/alembic/__init__.py
+**목적/요약**: Alembic 마이그레이션 패키지
+**필수 기능**:
+- 마이그레이션 스크립트 관리
+
+**사용 모델/의존성**:
+- alembic
+
+**필요 맥락/의존 파일**:
+- infrastructure/persistence/database/models/**
+
+**참조 문서**:
+- Database_Migration_Guide.md - 마이그레이션 전략
+
+---
+
+## Scripts (스크립트)
+
+### scripts/setup_database.py
+**목적/요약**: 데이터베이스 초기 설정. 스키마 생성 및 초기 데이터
+**필수 기능**:
+- DB 스키마 생성
+- 초기 데이터 삽입
+- 인덱스 생성
+- 권한 설정
+
+**사용 모델/의존성**:
+- sqlalchemy
+- alembic
+- 내부: config.database_config
+
+**필요 맥락/의존 파일**:
+- config/database_config.py
+- infrastructure/persistence/database/models/**
+
+**참조 문서**:
+- Database_Migration_Guide.md - 초기 설정
+
+---
+
+### scripts/plugin_packager.py
+**목적/요약**: 플러그인 패키징 스크립트. 플러그인 배포 패키지 생성
+**필수 기능**:
+- 플러그인 검증
+- 의존성 번들링
+- 메타데이터 생성
+- ZIP 패키지 생성
+
+**사용 모델/의존성**:
+- zipfile
+- json
+- pathlib.Path
+
+**필요 맥락/의존 파일**:
+- plugins/core/plugin_interface.py
+
+**참조 문서**:
+- Plugin_Development_Guide.md - 플러그인 패키징
+
+---
+
+## Resources (리소스)
+
+### resources/icons/__init__.py
+**목적/요약**: 아이콘 리소스 디렉토리
+**필수 기능**:
+- 아이콘 파일 관리
+
+**사용 모델/의존성**:
+- 없음 (리소스 디렉토리)
+
+**필요 맥락/의존 파일**:
+- 없음
+
+**참조 문서**:
+- UI_Design_Guide.md - 아이콘 가이드라인
+
+---
+
+### resources/themes/__init__.py
+**목적/요약**: UI 테마 파일 디렉토리
+**필수 기능**:
+- 테마 스타일시트 관리
+
+**사용 모델/의존성**:
+- 없음 (리소스 디렉토리)
+
+**필요 맥락/의존 파일**:
+- 없음
+
+**참조 문서**:
+- UI_Design_Guide.md - 테마 시스템
+
+---
+
+### resources/translations/__init__.py
+**목적/요약**: 다국어 번역 파일 디렉토리
+**필수 기능**:
+- 번역 파일 관리
+
+**사용 모델/의존성**:
+- 없음 (리소스 디렉토리)
+
+**필요 맥락/의존 파일**:
+- 없음
+
+**참조 문서**:
+- Internationalization_Guide.md - 다국어 지원
+
+---
+
+## Documentation (문서)
+
+### docs/api/__init__.py
+**목적/요약**: API 문서 디렉토리
+**필수 기능**:
+- API 레퍼런스 문서
+
+**사용 모델/의존성**:
+- sphinx (문서 생성)
+
+**필요 맥락/의존 파일**:
+- 전체 소스 코드
+
+**참조 문서**:
+- API_Reference.md
+
+---
+
+### docs/architecture/__init__.py
+**목적/요약**: 아키텍처 문서 디렉토리
+**필수 기능**:
+- 시스템 아키텍처 문서
+
+**사용 모델/의존성**:
+- 없음 (문서 디렉토리)
+
+**필요 맥락/의존 파일**:
+- System_Architecture_Design.md
+
+**참조 문서**:
+- System_Architecture_Design.md
+- domain-models-interfaces.md
+
+---
+
+### docs/plugins/__init__.py
+**목적/요약**: 플러그인 개발 가이드 디렉토리
+**필수 기능**:
+- 플러그인 개발 문서
+
+**사용 모델/의존성**:
+- 없음 (문서 디렉토리)
+
+**필요 맥락/의존 파일**:
+- Plugin_Development_Guide.md
+
+**참조 문서**:
+- Plugin_Development_Guide.md
+
+---
+
+## Root Files (루트 파일)
+
+### src/__init__.py
+**목적/요약**: 소스 루트 패키지 초기화
+**필수 기능**:
+- 메인 패키지 익스포트
+
+**사용 모델/의존성**:
+- 내부: 모든 주요 모듈
+
+**필요 맥락/의존 파일**:
+- src/**/*.py
+
+**참조 문서**:
+- paste.txt - 프로젝트 구조
+
+---
+
+### requirements.txt
+**목적/요약**: Python 의존성 목록
+**필수 기능**:
+- 필수 패키지 버전 명시
+
+**사용 모델/의존성**:
+- PyQt5>=5.15.0
+- sqlalchemy>=2.0.0
+- alembic>=1.8.0
+- redis>=4.0.0
+- boto3>=1.20.0
+- pytest>=7.0.0
+- python-dotenv>=0.19.0
+- pydantic>=2.0.0
+
+**필요 맥락/의존 파일**:
+- 없음
+
+**참조 문서**:
+- Deployment_Configuration.md - 의존성 관리
+
+---
+
+### setup.py
+**목적/요약**: 패키지 설정 파일. 패키지 메타데이터 및 설치 구성
+**필수 기능**:
+- 패키지 메타데이터
+- 의존성 정의
+- 엔트리 포인트
+- 패키지 검색
+
+**사용 모델/의존성**:
+- setuptools
+
+**필요 맥락/의존 파일**:
+- requirements.txt
+- README.md
+
+**참조 문서**:
+- Deployment_Configuration.md - 패키지 배포
+
+---
+
+### .env.example
+**목적/요약**: 환경 변수 예제
+**필수 기능**:
+- 필수 환경 변수 템플릿
+
+**사용 모델/의존성**:
+- 없음 (설정 파일)
+
+**필요 맥락/의존 파일**:
+- config/app_config.py
+
+**참조 문서**:
+- Deployment_Configuration.md - 환경 설정
+
+---
+
+### .gitignore
+**목적/요약**: Git 제외 파일
+**필수 기능**:
+- 버전 관리 제외 패턴
+
+**사용 모델/의존성**:
+- 없음 (설정 파일)
+
+**필요 맥락/의존 파일**:
+- 없음
+
+**참조 문서**:
+- 없음
+
+---
+
+### README.md
+**목적/요약**: 프로젝트 설명서. 프로젝트 개요 및 시작 가이드
+**필수 기능**:
+- 프로젝트 소개
+- 설치 가이드
+- 사용법
+- 기여 가이드
+
+**사용 모델/의존성**:
+- 없음 (마크다운 문서)
+
+**필요 맥락/의존 파일**:
+- 전체 프로젝트
+
+**참조 문서**:
+- 모든 문서
+
+---
+

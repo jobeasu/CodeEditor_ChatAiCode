@@ -1,0 +1,587 @@
+다양한 DB 및 파일 서비스 API를 플러그인들이 공유/독립적으로 접근하도록 하는 아키텍처를 설계하겠습니다.
+
+## 🏗️ 데이터 서비스 레이어 아키텍처
+
+### 1. **추상화된 데이터 서비스 인터페이스**
+
+```python
+# core/domain/interfaces/i_data_service.py
+from abc import ABC, abstractmethod
+from typing import Any, Dict, List, Optional
+from contextlib import contextmanager
+
+class IDataService(ABC):
+    """데이터 서비스 기본 인터페이스"""
+    
+    @abstractmethod
+    def connect(self, connection_params: Dict[str, Any]) -> None:
+        """연결 설정"""
+        pass
+    
+    @abstractmethod
+    def disconnect(self) -> None:
+        """연결 해제"""
+        pass
+    
+    @abstractmethod
+    @contextmanager
+    def transaction(self):
+        """트랜잭션 컨텍스트 매니저"""
+        pass
+
+class IDatabaseService(IDataService):
+    """데이터베이스 서비스 인터페이스"""
+    
+    @abstractmethod
+    def execute_query(self, query: str, params: Optional[Dict] = None) -> List[Dict]:
+        """쿼리 실행"""
+        pass
+    
+    @abstractmethod
+    def execute_command(self, command: str, params: Optional[Dict] = None) -> int:
+        """명령 실행 (INSERT, UPDATE, DELETE)"""
+        pass
+    
+    @abstractmethod
+    def get_schema_info(self) -> Dict[str, Any]:
+        """스키마 정보 조회"""
+        pass
+
+class IFileService(IDataService):
+    """파일 서비스 인터페이스"""
+    
+    @abstractmethod
+    def read_file(self, path: str, encoding: str = 'utf-8') -> str:
+        """파일 읽기"""
+        pass
+    
+    @abstractmethod
+    def write_file(self, path: str, content: str, encoding: str = 'utf-8') -> None:
+        """파일 쓰기"""
+        pass
+    
+    @abstractmethod
+    def list_directory(self, path: str) -> List[str]:
+        """디렉토리 목록"""
+        pass
+```
+
+### 2. **데이터 서비스 팩토리 및 레지스트리**
+
+```python
+# core/infrastructure/data/data_service_factory.py
+from typing import Dict, Type, Optional
+from core.domain.interfaces.i_data_service import IDataService
+
+class DataServiceFactory:
+    """데이터 서비스 팩토리"""
+    
+    _adapters: Dict[str, Type[IDataService]] = {}
+    
+    @classmethod
+    def register_adapter(cls, service_type: str, adapter_class: Type[IDataService]):
+        """어댑터 등록"""
+        cls._adapters[service_type] = adapter_class
+    
+    @classmethod
+    def create_service(cls, service_type: str, **kwargs) -> IDataService:
+        """서비스 인스턴스 생성"""
+        if service_type not in cls._adapters:
+            raise ValueError(f"Unknown service type: {service_type}")
+        
+        adapter_class = cls._adapters[service_type]
+        return adapter_class(**kwargs)
+
+# core/application/data_service_manager.py
+from typing import Dict, Optional, Set
+from threading import Lock
+import uuid
+
+class DataServiceManager:
+    """데이터 서비스 통합 관리자"""
+    
+    def __init__(self):
+        self._services: Dict[str, IDataService] = {}
+        self._service_configs: Dict[str, Dict] = {}
+        self._plugin_permissions: Dict[str, Set[str]] = {}
+        self._connection_pools: Dict[str, 'ConnectionPool'] = {}
+        self._lock = Lock()
+    
+    def register_service(self, service_id: str, service_type: str, 
+                        config: Dict, pool_config: Optional[Dict] = None):
+        """서비스 등록"""
+        with self._lock:
+            # 연결 풀 생성
+            if pool_config:
+                pool = ConnectionPool(
+                    service_type=service_type,
+                    config=config,
+                    **pool_config
+                )
+                self._connection_pools[service_id] = pool
+            
+            # 서비스 설정 저장
+            self._service_configs[service_id] = {
+                'type': service_type,
+                'config': config,
+                'pool_enabled': pool_config is not None
+            }
+    
+    def get_service_connection(self, plugin_id: str, service_id: str) -> 'ServiceConnection':
+        """플러그인을 위한 서비스 연결 획득"""
+        
+        # 권한 검사
+        if not self._check_permission(plugin_id, service_id):
+            raise PermissionError(f"Plugin {plugin_id} has no access to service {service_id}")
+        
+        # 연결 풀에서 연결 획득 또는 새 연결 생성
+        if service_id in self._connection_pools:
+            connection = self._connection_pools[service_id].acquire()
+        else:
+            service_config = self._service_configs[service_id]
+            service = DataServiceFactory.create_service(
+                service_config['type'],
+                **service_config['config']
+            )
+            connection = ServiceConnection(service, service_id, plugin_id)
+        
+        # 감사 로깅
+        self._log_access(plugin_id, service_id, 'connect')
+        
+        return connection
+    
+    def grant_permission(self, plugin_id: str, service_id: str):
+        """플러그인에 서비스 접근 권한 부여"""
+        if plugin_id not in self._plugin_permissions:
+            self._plugin_permissions[plugin_id] = set()
+        self._plugin_permissions[plugin_id].add(service_id)
+    
+    def _check_permission(self, plugin_id: str, service_id: str) -> bool:
+        """권한 확인"""
+        return (plugin_id in self._plugin_permissions and 
+                service_id in self._plugin_permissions[plugin_id])
+```
+
+### 3. **연결 풀링 시스템**
+
+```python
+# core/infrastructure/data/connection_pool.py
+from queue import Queue, Empty
+from threading import Lock, Thread
+import time
+
+class ConnectionPool:
+    """데이터베이스 연결 풀"""
+    
+    def __init__(self, service_type: str, config: dict, 
+                 min_size: int = 2, max_size: int = 10, 
+                 timeout: int = 30):
+        self.service_type = service_type
+        self.config = config
+        self.min_size = min_size
+        self.max_size = max_size
+        self.timeout = timeout
+        
+        self._pool = Queue(maxsize=max_size)
+        self._all_connections = set()
+        self._lock = Lock()
+        self._size = 0
+        
+        # 초기 연결 생성
+        self._initialize_pool()
+    
+    def _initialize_pool(self):
+        """초기 연결 풀 생성"""
+        for _ in range(self.min_size):
+            self._create_connection()
+    
+    def _create_connection(self):
+        """새 연결 생성"""
+        service = DataServiceFactory.create_service(self.service_type, **self.config)
+        service.connect(self.config)
+        
+        conn = PooledConnection(service, self)
+        
+        with self._lock:
+            self._all_connections.add(conn)
+            self._size += 1
+        
+        self._pool.put(conn)
+        return conn
+    
+    def acquire(self, timeout: Optional[float] = None) -> 'PooledConnection':
+        """연결 획득"""
+        timeout = timeout or self.timeout
+        
+        try:
+            # 풀에서 연결 가져오기 시도
+            conn = self._pool.get(timeout=timeout)
+            
+            # 연결 상태 확인
+            if not conn.is_valid():
+                conn.reconnect()
+            
+            return conn
+            
+        except Empty:
+            # 풀이 비어있고 최대 크기에 도달하지 않았다면 새 연결 생성
+            with self._lock:
+                if self._size < self.max_size:
+                    return self._create_connection()
+            
+            raise TimeoutError("Connection pool timeout")
+    
+    def release(self, connection: 'PooledConnection'):
+        """연결 반환"""
+        if connection in self._all_connections:
+            self._pool.put(connection)
+
+class PooledConnection:
+    """풀링된 연결 래퍼"""
+    
+    def __init__(self, service: IDataService, pool: ConnectionPool):
+        self._service = service
+        self._pool = pool
+        self._in_use = False
+        self._last_used = time.time()
+    
+    def __enter__(self):
+        self._in_use = True
+        return self._service
+    
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self._in_use = False
+        self._last_used = time.time()
+        self._pool.release(self)
+    
+    def is_valid(self) -> bool:
+        """연결 유효성 검사"""
+        # 구현에 따라 ping 등의 방법으로 확인
+        return True
+    
+    def reconnect(self):
+        """재연결"""
+        self._service.disconnect()
+        self._service.connect(self._pool.config)
+```
+
+### 4. **구체적인 어댑터 구현**
+
+```python
+# core/infrastructure/data/adapters/mysql_adapter.py
+import mysql.connector
+from contextlib import contextmanager
+from typing import Dict, List, Optional, Any
+
+class MySQLAdapter(IDatabaseService):
+    """MySQL 데이터베이스 어댑터"""
+    
+    def __init__(self):
+        self.connection = None
+        self.config = {}
+    
+    def connect(self, connection_params: Dict[str, Any]):
+        """MySQL 연결"""
+        self.config = connection_params
+        self.connection = mysql.connector.connect(
+            host=connection_params.get('host', 'localhost'),
+            port=connection_params.get('port', 3306),
+            user=connection_params['user'],
+            password=connection_params['password'],
+            database=connection_params.get('database')
+        )
+    
+    def disconnect(self):
+        """연결 해제"""
+        if self.connection:
+            self.connection.close()
+    
+    @contextmanager
+    def transaction(self):
+        """트랜잭션 관리"""
+        self.connection.start_transaction()
+        try:
+            yield
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+    
+    def execute_query(self, query: str, params: Optional[Dict] = None) -> List[Dict]:
+        """쿼리 실행"""
+        cursor = self.connection.cursor(dictionary=True)
+        try:
+            cursor.execute(query, params or {})
+            return cursor.fetchall()
+        finally:
+            cursor.close()
+    
+    def execute_command(self, command: str, params: Optional[Dict] = None) -> int:
+        """명령 실행"""
+        cursor = self.connection.cursor()
+        try:
+            cursor.execute(command, params or {})
+            return cursor.rowcount
+        finally:
+            cursor.close()
+
+# core/infrastructure/data/adapters/s3_adapter.py
+import boto3
+from typing import List
+
+class S3Adapter(IFileService):
+    """AWS S3 파일 서비스 어댑터"""
+    
+    def __init__(self):
+        self.s3_client = None
+        self.bucket_name = None
+    
+    def connect(self, connection_params: Dict[str, Any]):
+        """S3 연결"""
+        self.s3_client = boto3.client(
+            's3',
+            aws_access_key_id=connection_params['access_key'],
+            aws_secret_access_key=connection_params['secret_key'],
+            region_name=connection_params.get('region', 'us-east-1')
+        )
+        self.bucket_name = connection_params['bucket']
+    
+    def read_file(self, path: str, encoding: str = 'utf-8') -> str:
+        """S3에서 파일 읽기"""
+        response = self.s3_client.get_object(Bucket=self.bucket_name, Key=path)
+        return response['Body'].read().decode(encoding)
+    
+    def write_file(self, path: str, content: str, encoding: str = 'utf-8'):
+        """S3에 파일 쓰기"""
+        self.s3_client.put_object(
+            Bucket=self.bucket_name,
+            Key=path,
+            Body=content.encode(encoding)
+        )
+```
+
+### 5. **플러그인에서 사용하는 방법**
+
+```python
+# plugins/my_plugin/plugin.py
+class MyPlugin(IPanel):
+    def __init__(self):
+        super().__init__()
+        self.db_connection = None
+        self.file_service = None
+    
+    def on_activate(self):
+        """플러그인 활성화"""
+        from core.application.service_locator import ServiceLocator
+        
+        # 데이터 서비스 매니저 획득
+        data_service_manager = ServiceLocator.get_service('DataServiceManager')
+        
+        # MySQL 연결 획득
+        self.db_connection = data_service_manager.get_service_connection(
+            plugin_id=self.plugin_id,
+            service_id='main_mysql_db'
+        )
+        
+        # S3 서비스 연결 획득
+        self.file_service = data_service_manager.get_service_connection(
+            plugin_id=self.plugin_id,
+            service_id='s3_storage'
+        )
+    
+    def process_data(self):
+        """데이터 처리 예제"""
+        # 연결 풀을 통한 DB 작업
+        with self.db_connection as db:
+            # 트랜잭션 사용
+            with db.transaction():
+                users = db.execute_query("SELECT * FROM users WHERE active = :active", 
+                                       {'active': True})
+                
+                for user in users:
+                    # 파일 작업
+                    with self.file_service as fs:
+                        report = self._generate_report(user)
+                        fs.write_file(f"reports/user_{user['id']}.txt", report)
+                
+                # 상태 업데이트
+                db.execute_command("UPDATE users SET report_generated = TRUE WHERE id = :id",
+                                 {'id': user['id']})
+```
+
+### 6. **설정 파일 (config.yaml)**
+
+```yaml
+# config/data_services.yaml
+data_services:
+  databases:
+    main_mysql_db:
+      type: "mysql"
+      config:
+        host: "localhost"
+        port: 3306
+        user: "${DB_USER}"
+        password: "${DB_PASSWORD}"
+        database: "main_db"
+      pool:
+        min_size: 5
+        max_size: 20
+        timeout: 30
+      
+    analytics_postgres:
+      type: "postgresql"
+      config:
+        host: "analytics.example.com"
+        port: 5432
+        user: "${ANALYTICS_DB_USER}"
+        password: "${ANALYTICS_DB_PASSWORD}"
+        database: "analytics"
+  
+  file_services:
+    local_storage:
+      type: "local_fs"
+      config:
+        base_path: "/data/storage"
+        
+    s3_storage:
+      type: "s3"
+      config:
+        access_key: "${AWS_ACCESS_KEY}"
+        secret_key: "${AWS_SECRET_KEY}"
+        bucket: "my-app-bucket"
+        region: "ap-northeast-2"
+
+# 플러그인 권한 설정
+plugin_permissions:
+  text_editor:
+    - local_storage
+  
+  database_viewer:
+    - main_mysql_db
+    - analytics_postgres
+    
+  report_generator:
+    - main_mysql_db
+    - s3_storage
+```
+
+### 7. **격리 및 보안 기능**
+
+```python
+# core/infrastructure/data/security/data_access_controller.py
+class DataAccessController:
+    """데이터 접근 제어"""
+    
+    def __init__(self):
+        self.access_rules = {}
+        self.audit_logger = AuditLogger()
+    
+    def add_access_rule(self, plugin_id: str, service_id: str, rule: Dict):
+        """접근 규칙 추가"""
+        key = f"{plugin_id}:{service_id}"
+        self.access_rules[key] = rule
+    
+    def validate_query(self, plugin_id: str, service_id: str, query: str) -> bool:
+        """쿼리 검증"""
+        key = f"{plugin_id}:{service_id}"
+        rule = self.access_rules.get(key)
+        
+        if not rule:
+            return True  # 규칙이 없으면 허용
+        
+        # 테이블 접근 권한 확인
+        if 'allowed_tables' in rule:
+            # 쿼리 파싱하여 테이블 추출
+            tables = self._extract_tables(query)
+            for table in tables:
+                if table not in rule['allowed_tables']:
+                    return False
+        
+        # 작업 유형 확인
+        if 'allowed_operations' in rule:
+            operation = self._get_operation_type(query)
+            if operation not in rule['allowed_operations']:
+                return False
+        
+        return True
+    
+    def create_sandboxed_connection(self, plugin_id: str, base_connection):
+        """샌드박스된 연결 생성"""
+        return SandboxedConnection(plugin_id, base_connection, self)
+
+class SandboxedConnection:
+    """샌드박스된 데이터베이스 연결"""
+    
+    def __init__(self, plugin_id: str, base_connection, access_controller):
+        self.plugin_id = plugin_id
+        self.base_connection = base_connection
+        self.access_controller = access_controller
+    
+    def execute_query(self, query: str, params: Optional[Dict] = None):
+        """쿼리 실행 (검증 포함)"""
+        if not self.access_controller.validate_query(self.plugin_id, 'db', query):
+            raise PermissionError(f"Query not allowed for plugin {self.plugin_id}")
+        
+        return self.base_connection.execute_query(query, params)
+```
+
+### 8. **모니터링 및 로깅**
+
+```python
+# core/infrastructure/data/monitoring/data_monitor.py
+class DataServiceMonitor:
+    """데이터 서비스 모니터링"""
+    
+    def __init__(self):
+        self.metrics = {}
+        self.alerts = []
+    
+    def record_access(self, plugin_id: str, service_id: str, 
+                     operation: str, duration: float, success: bool):
+        """접근 기록"""
+        key = f"{plugin_id}:{service_id}:{operation}"
+        
+        if key not in self.metrics:
+            self.metrics[key] = {
+                'count': 0,
+                'total_duration': 0,
+                'errors': 0
+            }
+        
+        self.metrics[key]['count'] += 1
+        self.metrics[key]['total_duration'] += duration
+        
+        if not success:
+            self.metrics[key]['errors'] += 1
+            
+            # 에러율이 높으면 알림
+            error_rate = self.metrics[key]['errors'] / self.metrics[key]['count']
+            if error_rate > 0.1:  # 10% 이상
+                self.alerts.append({
+                    'type': 'high_error_rate',
+                    'plugin_id': plugin_id,
+                    'service_id': service_id,
+                    'error_rate': error_rate
+                })
+    
+    def get_plugin_usage_report(self, plugin_id: str) -> Dict:
+        """플러그인별 사용량 리포트"""
+        report = {}
+        for key, metrics in self.metrics.items():
+            if key.startswith(f"{plugin_id}:"):
+                _, service_id, operation = key.split(':')
+                if service_id not in report:
+                    report[service_id] = {}
+                report[service_id][operation] = metrics
+        
+        return report
+```
+
+이 아키텍처는 다음과 같은 이점을 제공합니다:
+
+1. **통합된 인터페이스**: 모든 데이터 서비스가 일관된 API 제공
+2. **연결 풀링**: 리소스 효율적 관리
+3. **권한 관리**: 플러그인별 세밀한 접근 제어
+4. **격리**: 플러그인 간 데이터 격리
+5. **모니터링**: 사용량 추적 및 성능 모니터링
+6. **확장성**: 새로운 DB/파일 서비스 쉽게 추가 가능
